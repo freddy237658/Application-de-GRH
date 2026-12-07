@@ -7,7 +7,6 @@ echo "1/5 Fichier d'environnement"
 [ -f backend/.env ] || cp backend/.env.example backend/.env
 
 echo "2/5 Construction des images et démarrage de PostgreSQL et Redis"
-export UID GID="$(id -g)"
 docker compose build --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" app queue
 docker compose up -d postgres redis mailpit
 

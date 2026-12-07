@@ -23,6 +23,8 @@ class Organization extends Model
     /** @use HasFactory<OrganizationFactory> */
     use HasFactory, HasPublicId;
 
+    protected $attributes = ['status' => 'active', 'timezone' => 'Africa/Douala', 'locale' => 'fr'];
+
     protected $fillable = ['name', 'slug', 'logo_path', 'timezone', 'locale', 'status'];
 
     protected function casts(): array

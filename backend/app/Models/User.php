@@ -30,6 +30,8 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use BelongsToOrganization, HasFactory, HasPublicId, Notifiable;
 
+    protected $attributes = ['status' => 'active'];
+
     protected $fillable = ['name', 'email', 'password', 'role', 'status', 'organization_id'];
 
     protected $hidden = ['id', 'password', 'remember_token', 'organization_id', 'employee_id'];

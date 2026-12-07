@@ -1,7 +1,11 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\DepartmentController;
+use App\Http\Controllers\Api\V1\Admin\EmployeeController;
 use App\Http\Controllers\Api\V1\Admin\OrganizationController;
+use App\Http\Controllers\Api\V1\Admin\SettingsController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
+use App\Http\Controllers\Api\V1\Admin\WorkScheduleController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -30,5 +34,21 @@ Route::prefix('v1')->group(function () {
         Route::get('organization', [OrganizationController::class, 'show']);
         Route::get('users', [UserController::class, 'index']);
         Route::get('users/{user}', [UserController::class, 'show']);
+
+        Route::get('settings', [SettingsController::class, 'show']);
+        Route::put('settings', [SettingsController::class, 'update']);
+
+        Route::apiResource('departments', DepartmentController::class)->except('destroy');
+        Route::post('departments/{department}/deactivate', [DepartmentController::class, 'deactivate']);
+        Route::post('departments/{department}/activate', [DepartmentController::class, 'activate']);
+
+        Route::apiResource('employees', EmployeeController::class)->except('destroy');
+        Route::post('employees/{employee}/deactivate', [EmployeeController::class, 'deactivate']);
+        Route::post('employees/{employee}/activate', [EmployeeController::class, 'activate']);
+
+        Route::get('schedules/weekly', [WorkScheduleController::class, 'weekly']);
+        Route::apiResource('schedules', WorkScheduleController::class)->except('destroy');
+        Route::post('schedules/{schedule}/deactivate', [WorkScheduleController::class, 'deactivate']);
+        Route::post('schedules/{schedule}/assignments', [WorkScheduleController::class, 'assign']);
     });
 });

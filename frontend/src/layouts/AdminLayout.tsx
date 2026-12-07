@@ -2,6 +2,14 @@ import { LogOut } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { useLogout, useSession } from '../features/auth/useSession'
 
+const nav: [string, string][] = [
+  ['/admin', 'Tableau de bord'],
+  ['/admin/employees', 'Employés'],
+  ['/admin/departments', 'Départements'],
+  ['/admin/schedules', 'Horaires'],
+  ['/admin/settings', 'Paramètres'],
+]
+
 export function AdminLayout() {
   const { data: session } = useSession()
   const logout = useLogout()
@@ -13,8 +21,10 @@ export function AdminLayout() {
         <p className="text-lg font-semibold">INNOVPOINTAGE</p>
         <p className="mb-6 truncate text-xs text-blue-200">{session?.organization?.name}</p>
         <nav className="flex-1 space-y-1 text-sm">
-          <NavLink to="/admin" end className="block rounded px-2 py-1.5 hover:bg-brand-700 aria-[current=page]:bg-brand-700">Tableau de bord</NavLink>
-          <NavLink to="/kiosk" className="block rounded px-2 py-1.5 hover:bg-brand-700">Ouvrir le kiosque</NavLink>
+          {nav.map(([to, label]) => (
+            <NavLink key={to} to={to} end={to === '/admin'} className="block rounded px-2 py-1.5 hover:bg-brand-700 aria-[current=page]:bg-brand-700">{label}</NavLink>
+          ))}
+          <NavLink to="/kiosk" className="mt-4 block rounded px-2 py-1.5 text-blue-200 hover:bg-brand-700">Ouvrir le kiosque</NavLink>
         </nav>
         <div className="border-t border-white/20 pt-3 text-sm">
           <p className="truncate font-medium">{session?.user.name}</p>

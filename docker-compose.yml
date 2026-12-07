@@ -1,0 +1,79 @@
+# Environnement de développement local INNOVPOINTAGE.
+# Démarrage : docker compose up -d   — Application : http://localhost:5173
+services:
+  app:
+    build:
+      context: ./infrastructure/docker/php
+    command: php artisan serve --host=0.0.0.0 --port=8000
+    volumes:
+      - ./backend:/var/www/backend
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      MAIL_HOST: mailpit
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  queue:
+    build:
+      context: ./infrastructure/docker/php
+    command: php artisan queue:work --tries=3
+    volumes:
+      - ./backend:/var/www/backend
+    environment:
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      MAIL_HOST: mailpit
+    depends_on:
+      - app
+
+  frontend:
+    image: node:24
+    working_dir: /var/www/frontend
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    volumes:
+      - ./frontend:/var/www/frontend
+    ports:
+      - "5173:5173"
+    environment:
+      API_PROXY_TARGET: http://app:8000
+    depends_on:
+      - app
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: innovpointage
+      POSTGRES_USER: innovpointage
+      POSTGRES_PASSWORD: innovpointage
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U innovpointage -d innovpointage"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"
+
+volumes:
+  pgdata:
+  redisdata:

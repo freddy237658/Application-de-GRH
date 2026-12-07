@@ -31,3 +31,19 @@ docker compose up -d    # les fois suivantes
 
 - Cahier des charges INNOVPOINTAGE v1.1
 - Schéma de la base v0.1 : [docs/conception/schema_v0.1.sql](docs/conception/schema_v0.1.sql)
+
+## Comptes de démonstration (local uniquement)
+
+Créés par `php artisan migrate:fresh --seed` :
+
+| Compte | Mot de passe | Organisation |
+| --- | --- | --- |
+| admin@demo.innovpointage.local | Demo2026!pointage | INNOVTECH Démo (administrateur) |
+| rh@demo.innovpointage.local | Demo2026!pointage | INNOVTECH Démo (RH) |
+| admin@b.innovpointage.local | Demo2026!pointage | Organisation Test B, pour vérifier l'isolation |
+
+Créer une vraie organisation (provisionnement INNOVTECH) :
+
+```bash
+docker compose exec app php artisan innov:organization:create "Nom de l'organisation" admin@exemple.cm "Nom de l'admin"
+```

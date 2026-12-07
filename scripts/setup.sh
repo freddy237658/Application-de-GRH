@@ -15,7 +15,7 @@ docker compose run --rm app composer install
 grep -q '^APP_KEY=base64' backend/.env || docker compose run --rm app php artisan key:generate
 
 echo "4/5 Création des tables"
-docker compose run --rm app php artisan migrate --force
+docker compose run --rm app php artisan migrate --seed --force
 
 echo "5/5 Démarrage de tous les services"
 docker compose up -d

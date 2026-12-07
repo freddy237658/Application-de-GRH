@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Fuseau par défaut des nouvelles organisations (affichage et calculs).
+    'organization_default_timezone' => env('ORGANIZATION_DEFAULT_TIMEZONE', 'Africa/Douala'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

@@ -1,24 +1,54 @@
-// Client HTTP minimal vers l'API Laravel (/api/v1). Les cookies de session sont envoyés automatiquement.
+// Client HTTP vers l'API Laravel (/api/v1).
+// Session Sanctum : cookie HttpOnly + jeton CSRF lu dans le cookie XSRF-TOKEN.
+
 export class ApiError extends Error {
   status: number
   code: string | undefined
+  errors: Record<string, string[]>
 
-  constructor(status: number, code: string | undefined, message: string) {
+  constructor(status: number, code: string | undefined, message: string, errors: Record<string, string[]> = {}) {
     super(message)
     this.status = status
     this.code = code
+    this.errors = errors
   }
 }
 
+function readCookie(name: string): string | null {
+  const match = document.cookie.split('; ').find((row) => row.startsWith(`${name}=`))
+  return match ? decodeURIComponent(match.split('=')[1]) : null
+}
+
+let csrfReady: Promise<void> | null = null
+
+/** Obtient le cookie CSRF une fois par chargement de page. */
+export function ensureCsrfCookie(): Promise<void> {
+  csrfReady ??= fetch('/sanctum/csrf-cookie', { credentials: 'include' }).then(() => undefined)
+  return csrfReady
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = (init.method ?? 'GET').toUpperCase()
+  if (method !== 'GET') await ensureCsrfCookie()
+
+  const xsrf = readCookie('XSRF-TOKEN')
   const response = await fetch(`/api/v1${path}`, {
     ...init,
     credentials: 'include',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...init.headers },
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(xsrf ? { 'X-XSRF-TOKEN': xsrf } : {}),
+      ...init.headers,
+    },
   })
+
   const body = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new ApiError(response.status, body.code, body.message ?? 'Erreur inattendue')
+    if (response.status === 419) csrfReady = null
+    throw new ApiError(response.status, body.code, body.message ?? 'Erreur inattendue', body.errors ?? {})
   }
   return body as T
 }
+
+export const post = <T>(path: string, data?: unknown) => api<T>(path, { method: 'POST', body: JSON.stringify(data ?? {}) })

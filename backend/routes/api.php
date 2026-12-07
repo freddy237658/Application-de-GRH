@@ -1,12 +1,34 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\OrganizationController;
+use App\Http\Controllers\Api\V1\Admin\UserController;
+use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
+use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Middleware\ResolveOrganization;
 use Illuminate\Support\Facades\Route;
 
 /*
 | API INNOVPOINTAGE — toutes les routes sont préfixées par /api/v1.
-| Espaces prévus : auth, admin (session Sanctum), kiosk (jeton d'appareil).
+| Espaces : auth (public), admin (session Sanctum + organisation), kiosk (jeton d'appareil, lot L2).
 */
 Route::prefix('v1')->group(function () {
     Route::get('health', HealthController::class)->name('health');
+
+    Route::prefix('auth')->group(function () {
+        Route::post('login', [SessionController::class, 'store'])->middleware('throttle:login');
+        Route::post('forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:password-reset');
+        Route::post('reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:password-reset');
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::get('me', [SessionController::class, 'show']);
+            Route::post('logout', [SessionController::class, 'destroy']);
+        });
+    });
+
+    Route::prefix('admin')->middleware(['auth:sanctum', ResolveOrganization::class])->group(function () {
+        Route::get('organization', [OrganizationController::class, 'show']);
+        Route::get('users', [UserController::class, 'index']);
+        Route::get('users/{user}', [UserController::class, 'show']);
+    });
 });

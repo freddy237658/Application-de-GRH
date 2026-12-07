@@ -23,13 +23,15 @@ class DatabaseSeeder extends Seeder
             slug: 'innovtech-demo',
         );
 
-        User::create([
+        $hr = new User([
             'organization_id' => $result['organization']->id,
             'name' => 'RH Démo',
             'email' => 'rh@demo.innovpointage.local',
             'password' => 'Demo2026!pointage',
             'role' => UserRole::Hr,
         ]);
+        $hr->email_verified_at = now();
+        $hr->save();
 
         // Seconde organisation, pour vérifier l'isolation à la main.
         $provision->execute(

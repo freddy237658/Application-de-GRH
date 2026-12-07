@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Navigate, useLocation } from 'react-router'
+import { EmailPendingPage } from './EmailPendingPage'
 import { useSession } from './useSession'
 
 /** Protège l'espace administration : redirige vers la connexion si nécessaire. */
@@ -13,6 +14,9 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }
   if (!session.data) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  }
+  if (!session.data.user.email_verified) {
+    return <EmailPendingPage />
   }
   return children
 }

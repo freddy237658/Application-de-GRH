@@ -21,6 +21,7 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'role' => 'org_admin',
             'status' => 'active',
+            'email_verified_at' => now(),
         ];
     }
 
@@ -32,6 +33,16 @@ class UserFactory extends Factory
     public function disabled(): static
     {
         return $this->state(['status' => 'disabled']);
+    }
+
+    public function unverified(): static
+    {
+        return $this->state(['email_verified_at' => null]);
+    }
+
+    public function invited(): static
+    {
+        return $this->state(['status' => 'invited', 'email_verified_at' => null, 'invited_at' => now()]);
     }
 
     public function platformOperator(): static

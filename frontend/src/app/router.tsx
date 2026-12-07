@@ -8,6 +8,11 @@ import { LoginPage } from '../features/auth/LoginPage'
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { RequireAuth } from '../features/auth/RequireAuth'
+import { RegisterPage } from '../features/auth/RegisterPage'
+import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
+import { AcceptInvitationPage } from '../features/auth/AcceptInvitationPage'
+import { ProfilePage } from '../features/account/ProfilePage'
+import { UsersPage } from '../features/users/UsersPage'
 import { DepartmentsPage } from '../features/departments/DepartmentsPage'
 import { EmployeesPage } from '../features/employees/EmployeesPage'
 import { EmployeeDetailPage } from '../features/employees/EmployeeDetailPage'
@@ -22,6 +27,9 @@ export const router = createBrowserRouter([
       { path: '/login', element: <LoginPage /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/register', element: <RegisterPage /> },
+      { path: '/verify-email', element: <VerifyEmailPage /> },
+      { path: '/accept-invitation', element: <AcceptInvitationPage /> },
     ],
   },
   {
@@ -34,6 +42,8 @@ export const router = createBrowserRouter([
       { path: 'departments', element: <DepartmentsPage /> },
       { path: 'schedules', element: <SchedulesPage /> },
       { path: 'settings', element: <SettingsPage /> },
+      { path: 'users', element: <UsersPage /> },
+      { path: 'profile', element: <ProfilePage /> },
     ],
   },
   // Le kiosque n'utilise pas de compte : il sera associé par code de jumelage (lot L2).

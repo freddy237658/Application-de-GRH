@@ -23,6 +23,10 @@ use Illuminate\Support\Carbon;
  * @property UserRole $role
  * @property UserStatus $status
  * @property Carbon|null $last_login_at
+ * @property Carbon|null $email_verified_at
+ * @property Carbon|null $invited_at
+ * @property int|null $invited_by_id
+ * @property Carbon|null $password_changed_at
  * @property-read Organization|null $organization
  */
 class User extends Authenticatable
@@ -34,7 +38,7 @@ class User extends Authenticatable
 
     protected $fillable = ['name', 'email', 'password', 'role', 'status', 'organization_id'];
 
-    protected $hidden = ['id', 'password', 'remember_token', 'organization_id', 'employee_id'];
+    protected $hidden = ['id', 'password', 'remember_token', 'organization_id', 'employee_id', 'invited_by_id'];
 
     protected function casts(): array
     {
@@ -43,12 +47,25 @@ class User extends Authenticatable
             'role' => UserRole::class,
             'status' => UserStatus::class,
             'last_login_at' => 'datetime',
+            'email_verified_at' => 'datetime',
+            'invited_at' => 'datetime',
+            'password_changed_at' => 'datetime',
         ];
     }
 
     public function isActive(): bool
     {
         return $this->status === UserStatus::Active;
+    }
+
+    public function isOrgAdmin(): bool
+    {
+        return $this->role === UserRole::OrgAdmin;
+    }
+
+    public function hasVerifiedEmail(): bool
+    {
+        return $this->email_verified_at !== null;
     }
 
     public function isPlatformOperator(): bool

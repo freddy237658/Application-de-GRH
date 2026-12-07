@@ -62,6 +62,16 @@ class SessionController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        // Compte désactivé pendant la session : on la ferme.
+        if (! $user->isActive()) {
+            Auth::guard('web')->logout();
+            if ($request->hasSession()) {
+                $request->session()->invalidate();
+            }
+
+            return response()->json(['message' => 'Compte inactif.', 'code' => 'account_disabled'], 401);
+        }
+
         return $this->profile($user);
     }
 

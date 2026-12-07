@@ -43,6 +43,13 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
 - **Code :** logique métier en plusieurs étapes dans `app/Actions`, validation dans `app/Http/Requests`, JSON dans `app/Http/Resources`. Les actions sensibles passent par `AuditLogger` (sans secrets).
 - **Routes :** API sous `/api/v1`, administration sous `/api/v1/admin` (auth:sanctum + ResolveOrganization).
 - **Frontend :** un dossier par module dans `src/features/<module>/`, avec `api.ts` (hooks TanStack Query) et les pages. Composants communs dans `src/components/ui/kit.tsx`. Client HTTP : `src/services/api/client.ts`.
+- **Authentification :** session Sanctum (pas de jetons API pour l'admin).
+  - Comptes : statuts `invited` / `active` / `disabled`. `ResolveOrganization` exige aussi `email_verified_at`, sinon il renvoie 403 `email_unverified`.
+  - Jetons envoyés par e-mail (invitation, vérification) : table `user_tokens`, empreinte SHA-256 seulement, via `UserTokenService`.
+  - Les autres sessions sont fermées au changement de mot de passe par le middleware `AuthenticateSession` de Sanctum.
+  - Les routes de gestion des comptes sont protégées par `EnsureOrgAdmin`.
+  - L'inscription libre est derrière `config('innovpointage.self_registration')` (env `INNOV_SELF_REGISTRATION`) : décision utilisateur du 7 déc. 2026, ouverte en local et fermée en production par défaut.
+  - Règle de mot de passe unique : `Password::defaults()`, avec son équivalent côté React dans `features/auth/passwordRules.ts`.
 - **Valeurs par défaut :** Africa/Douala, lundi à vendredi 08:00-17:00, tolérance 10 min, rétention photo 90 jours, file hors ligne 100 (alerte à 80), registre kiosque 24 h, code de jumelage 5 min.
 
 ## Tests
@@ -54,6 +61,7 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
 
 - [x] L0 socle : base de données, organisations, connexion RH, isolation.
 - [x] L1 référentiel RH : départements, employés, horaires, paramètres.
+- [x] Authentification admin complète : inscription (interrupteur), confirmation d'e-mail, invitations, gestion des comptes, profil, mot de passe.
 - [ ] L2 badges QR et kiosques (jumelage, registre). Prochain lot.
 - [ ] L3 pointage en ligne (démo tablette le 22 janvier 2027).
 - [ ] L4 suivi RH.

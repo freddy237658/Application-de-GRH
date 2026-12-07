@@ -6,13 +6,11 @@ import { z } from 'zod'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { ApiError, post } from '../../services/api/client'
+import { PASSWORD_HINT, mismatch, newPassword, samePasswords } from './passwordRules'
 
 const schema = z
-  .object({
-    password: z.string().min(10, '10 caractères minimum.').regex(/[A-Za-z]/, 'Au moins une lettre.').regex(/\d/, 'Au moins un chiffre.'),
-    password_confirmation: z.string(),
-  })
-  .refine((v) => v.password === v.password_confirmation, { path: ['password_confirmation'], message: 'Les deux mots de passe diffèrent.' })
+  .object({ password: newPassword, password_confirmation: z.string() })
+  .refine(samePasswords, mismatch)
 type Values = z.infer<typeof schema>
 
 export function ResetPasswordPage() {
@@ -36,6 +34,7 @@ export function ResetPasswordPage() {
     <form onSubmit={handleSubmit((v) => reset.mutate(v))} noValidate className="space-y-4">
       <h1 className="text-lg font-semibold text-slate-900">Nouveau mot de passe</h1>
       {reset.error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{reset.error instanceof ApiError ? reset.error.message : 'Erreur inattendue.'}</p>}
+      <p className="text-xs text-slate-500">{PASSWORD_HINT}</p>
       <Field label="Nouveau mot de passe" type="password" autoComplete="new-password" error={errors.password?.message} {...register('password')} />
       <Field label="Confirmer le mot de passe" type="password" autoComplete="new-password" error={errors.password_confirmation?.message} {...register('password_confirmation')} />
       <Button type="submit" loading={reset.isPending}>Enregistrer</Button>

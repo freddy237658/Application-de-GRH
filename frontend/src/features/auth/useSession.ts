@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api, post } from '../../services/api/client'
-import type { Session } from '../../types/auth'
+import type { AuthConfig, Session } from '../../types/auth'
 
 export const sessionKey = ['session'] as const
 
@@ -37,4 +37,9 @@ export function useLogout() {
       queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
     },
   })
+}
+
+/** Options publiques (inscription ouverte ou non). */
+export function useAuthConfig() {
+  return useQuery({ queryKey: ['auth-config'], queryFn: () => api<AuthConfig>('/auth/config'), staleTime: Infinity })
 }

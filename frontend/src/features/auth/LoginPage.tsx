@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { ApiError } from '../../services/api/client'
-import { useLogin, useSession } from './useSession'
+import { useAuthConfig, useLogin, useSession } from './useSession'
 
 const schema = z.object({
   email: z.string().trim().min(1, 'Saisissez votre e-mail.').email('Adresse e-mail invalide.'),
@@ -17,6 +17,7 @@ type Values = z.infer<typeof schema>
 export function LoginPage() {
   const session = useSession()
   const login = useLogin()
+  const config = useAuthConfig()
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/admin'
@@ -46,6 +47,11 @@ export function LoginPage() {
       </label>
       <Button type="submit" loading={login.isPending}>Se connecter</Button>
       <p className="text-center text-sm"><Link to="/forgot-password" className="text-brand-700 hover:underline">Mot de passe oublié ?</Link></p>
+      {config.data?.self_registration && (
+        <p className="border-t border-slate-100 pt-4 text-center text-sm text-slate-600">
+          Nouvelle entreprise ? <Link to="/register" className="font-medium text-brand-700 hover:underline">Créer votre espace</Link>
+        </p>
+      )}
     </form>
   )
 }

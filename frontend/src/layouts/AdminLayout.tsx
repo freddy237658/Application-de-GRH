@@ -7,6 +7,7 @@ const nav: [string, string][] = [
   ['/admin/employees', 'Employés'],
   ['/admin/departments', 'Départements'],
   ['/admin/schedules', 'Horaires'],
+  ['/admin/users', 'Utilisateurs'],
   ['/admin/settings', 'Paramètres'],
 ]
 
@@ -27,8 +28,10 @@ export function AdminLayout() {
           <NavLink to="/kiosk" className="mt-4 block rounded px-2 py-1.5 text-blue-200 hover:bg-brand-700">Ouvrir le kiosque</NavLink>
         </nav>
         <div className="border-t border-white/20 pt-3 text-sm">
-          <p className="truncate font-medium">{session?.user.name}</p>
-          <p className="mb-2 text-xs text-blue-200">{session?.user.role_label}</p>
+          <NavLink to="/admin/profile" className="block rounded hover:text-blue-100">
+            <p className="truncate font-medium">{session?.user.name}</p>
+            <p className="mb-2 text-xs text-blue-200">{session?.user.role_label} · Mon compte</p>
+          </NavLink>
           <button
             type="button"
             onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/login') })}

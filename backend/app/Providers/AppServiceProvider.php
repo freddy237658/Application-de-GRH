@@ -9,6 +9,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -26,6 +27,13 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by('ip:'.$request->ip()),
         ]);
         RateLimiter::for('password-reset', fn (Request $request) => Limit::perHour(3)->by('email:'.mb_strtolower((string) $request->input('email'))));
+
+        RateLimiter::for('register', fn (Request $request) => Limit::perHour(5)->by('ip:'.$request->ip()));
+        RateLimiter::for('account-token', fn (Request $request) => Limit::perMinute(10)->by('ip:'.$request->ip()));
+        RateLimiter::for('verification-email', fn (Request $request) => Limit::perMinutes(10, 3)->by('user:'.$request->user()?->getAuthIdentifier()));
+
+        // Règle unique de mot de passe pour toute l'application.
+        Password::defaults(fn () => Password::min(10)->letters()->numbers()->max(255));
 
         // Le lien de réinitialisation pointe vers l'interface React.
         ResetPassword::createUrlUsing(fn (User $user, string $token) => config('app.url').'/reset-password?'.http_build_query([

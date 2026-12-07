@@ -21,12 +21,12 @@ class ProvisionOrganizationAction
     /**
      * @return array{organization: Organization, admin: User}
      */
-    public function execute(string $name, string $adminName, string $adminEmail, string $adminPassword, ?string $slug = null): array
+    public function execute(string $name, string $adminName, string $adminEmail, string $adminPassword, ?string $slug = null, bool $emailVerified = true, string $source = 'innovtech'): array
     {
-        return DB::transaction(function () use ($name, $adminName, $adminEmail, $adminPassword, $slug) {
+        return DB::transaction(function () use ($name, $adminName, $adminEmail, $adminPassword, $slug, $emailVerified, $source) {
             $organization = Organization::create([
                 'name' => $name,
-                'slug' => $slug ?? Str::slug($name),
+                'slug' => $slug ?? $this->uniqueSlug($name),
                 'timezone' => config('app.organization_default_timezone', 'Africa/Douala'),
                 'locale' => 'fr',
             ]);
@@ -35,21 +35,37 @@ class ProvisionOrganizationAction
             $settings->organization_id = $organization->id;
             $settings->save();
 
-            $admin = User::create([
+            $admin = new User([
                 'organization_id' => $organization->id,
                 'name' => $adminName,
                 'email' => mb_strtolower($adminEmail),
                 'password' => $adminPassword,
                 'role' => UserRole::OrgAdmin,
             ]);
+            // Une adresse saisie par INNOVTECH est considérée comme vérifiée.
+            $admin->email_verified_at = $emailVerified ? now() : null;
+            $admin->password_changed_at = now();
+            $admin->save();
 
             $this->audit->log('organization.provisioned', $organization, after: [
                 'name' => $organization->name,
                 'slug' => $organization->slug,
                 'admin_email' => $admin->email,
+                'source' => $source,
             ], organizationId: $organization->id);
 
             return ['organization' => $organization->refresh(), 'admin' => $admin->refresh()];
         });
+    }
+
+    private function uniqueSlug(string $name): string
+    {
+        $base = Str::limit(Str::slug($name) ?: 'organisation', 70, '');
+        $slug = $base;
+        for ($i = 2; Organization::query()->where('slug', $slug)->exists(); $i++) {
+            $slug = $base.'-'.$i;
+        }
+
+        return $slug;
     }
 }

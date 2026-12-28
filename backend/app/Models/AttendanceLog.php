@@ -6,6 +6,7 @@ use App\Enums\AttendanceEventType;
 use App\Models\Concerns\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
@@ -79,5 +80,11 @@ class AttendanceLog extends Model
     public function photo(): HasOne
     {
         return $this->hasOne(AttendancePhoto::class);
+    }
+
+    /** @return HasMany<AttendanceJustification, $this> */
+    public function justifications(): HasMany
+    {
+        return $this->hasMany(AttendanceJustification::class)->orderByDesc('id');
     }
 }

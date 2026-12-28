@@ -1,11 +1,16 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\AdjustmentController;
+use App\Http\Controllers\Api\V1\Admin\AnomalyController;
 use App\Http\Controllers\Api\V1\Admin\AttendanceController;
 use App\Http\Controllers\Api\V1\Admin\BadgeController;
+use App\Http\Controllers\Api\V1\Admin\DashboardController;
 use App\Http\Controllers\Api\V1\Admin\DepartmentController;
 use App\Http\Controllers\Api\V1\Admin\DeviceController;
 use App\Http\Controllers\Api\V1\Admin\EmployeeController;
+use App\Http\Controllers\Api\V1\Admin\JustificationController;
 use App\Http\Controllers\Api\V1\Admin\OrganizationController;
+use App\Http\Controllers\Api\V1\Admin\SessionController as WorkSessionController;
 use App\Http\Controllers\Api\V1\Admin\SettingsController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
 use App\Http\Controllers\Api\V1\Admin\WorkScheduleController;
@@ -90,6 +95,19 @@ Route::prefix('v1')->group(function () {
         Route::get('attendance/presence', [AttendanceController::class, 'presence']);
         Route::get('attendance/logs', [AttendanceController::class, 'logs']);
         Route::get('attendance/logs/{event}/photo', [AttendanceController::class, 'photo']);
+        Route::post('attendance/logs/{event}/justifications', [JustificationController::class, 'store']);
+
+        // Suivi RH (L4)
+        Route::get('dashboard', DashboardController::class);
+        Route::get('attendance/punctuality', [WorkSessionController::class, 'punctuality']);
+        Route::get('attendance/sessions/{session}', [WorkSessionController::class, 'show']);
+        Route::get('employees/{employee}/attendance', [WorkSessionController::class, 'employeeHistory']);
+        Route::get('anomalies', [AnomalyController::class, 'index']);
+        Route::patch('anomalies/{anomaly}', [AnomalyController::class, 'update']);
+        Route::get('justifications', [JustificationController::class, 'index']);
+        Route::post('justifications/{justification}/review', [JustificationController::class, 'review']);
+        Route::get('attendance-adjustments', [AdjustmentController::class, 'index']);
+        Route::post('attendance-adjustments', [AdjustmentController::class, 'store']);
 
         Route::get('schedules/weekly', [WorkScheduleController::class, 'weekly']);
         Route::apiResource('schedules', WorkScheduleController::class)->except('destroy');

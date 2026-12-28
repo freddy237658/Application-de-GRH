@@ -52,6 +52,7 @@ class AttendanceController extends Controller
 
             return [
                 'employee' => ['id' => $e->public_id, 'name' => $e->fullName(), 'employee_number' => $e->employee_number, 'department' => $e->department?->name],
+                'session' => $s?->public_id,
                 'state' => $s ? $s->state->value : 'absent',
                 'arrived_at' => $s?->opened_at?->toIso8601String(),
                 'left_at' => $s?->closed_at?->toIso8601String(),

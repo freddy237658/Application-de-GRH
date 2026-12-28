@@ -101,3 +101,13 @@ En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
 - Les règles du cahier sont appliquées : pas de double arrivée, pas de pause sans arrivée, départ sans arrivée accepté avec anomalie, horaires de nuit, retard et dépassement de tolérance, départ anticipé, temps net.
 - Côté administration : **Présence en direct** (`/admin/presence`) et **Pointages** (`/admin/attendance`), avec les photos.
 - Le mode hors ligne (file d'attente sur la tablette) arrive au lot L5. En L3, si le réseau coupe, le pointage est refusé et l'employé réessaie.
+
+## Suivi RH (lot L4)
+
+- **Tableau de bord** (`/admin`) : présents, en pause, partis, pas encore pointés, retards du jour, anomalies et motifs à traiter, état des kiosques.
+- **Retards et départs** (`/admin/punctuality`) : liste par période, avec l'état du motif. Les RH saisissent le motif donné par l'employé (jamais au kiosque).
+- **Justifications** (`/admin/justifications`) : motifs à accepter ou rejeter, et historique des régularisations.
+- **Anomalies** (`/admin/anomalies`) : prise en charge, résolution ou abandon avec une note obligatoire.
+- **Fiche journée** : chronologie d'une journée, photos, correction d'un pointage ou ajout d'un pointage oublié. Le pointage du kiosque reste intact, la correction s'ajoute avec son motif et son auteur, et les calculs sont refaits.
+- **Fiche employé** : historique mensuel des présences.
+- Une tâche planifiée (`php artisan innov:attendance:detect-open`, toutes les heures) signale les arrivées sans départ et les pauses non clôturées.

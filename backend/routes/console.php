@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 // Tâches planifiées (étude d'architecture, section « Tâches planifiées »).
 Schedule::command('innov:badges:expire')->dailyAt('01:00')->withoutOverlapping();
+Schedule::command('innov:attendance:detect-open')->hourly()->withoutOverlapping();

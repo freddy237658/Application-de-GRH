@@ -4,6 +4,7 @@ namespace App\Services\Attendance;
 
 use App\Enums\AttendanceEventType;
 use App\Enums\SessionState;
+use App\Models\AttendanceAdjustment;
 use App\Models\AttendanceAnomaly;
 use App\Models\AttendanceLog;
 use App\Models\AttendancePhoto;
@@ -69,7 +70,7 @@ class AttendanceRecorder
                 $settings = OrganizationSettings::withoutGlobalScopes()->where('organization_id', $organization->id)->firstOrFail();
 
                 $anomalies = [];
-                [$session, $autoClosedBreak] = $this->applyTransition($employee, $input, $organization, $settings, $anomalies);
+                $session = $this->applyTransition($employee, $input, $organization, $settings, $anomalies);
 
                 $captureStatus = $this->captureStatus($input, $settings, $anomalies);
 
@@ -122,7 +123,7 @@ class AttendanceRecorder
                     ])->save();
                 }
 
-                $this->recompute($session, $employee, $organization, $settings, $autoClosedBreak);
+                $this->recompute($session, $employee, $organization, $settings);
 
                 return ['status' => 'accepted', 'log' => $log->setRelation('workSession', $session)];
             });
@@ -164,9 +165,8 @@ class AttendanceRecorder
 
     /**
      * @param  list<array{0: string, 1: string, 2: array<string, mixed>}>  $anomalies
-     * @return array{0: WorkSession, 1: bool}
      */
-    private function applyTransition(Employee $employee, AttendanceInput $input, Organization $organization, OrganizationSettings $settings, array &$anomalies): array
+    private function applyTransition(Employee $employee, AttendanceInput $input, Organization $organization, OrganizationSettings $settings, array &$anomalies): WorkSession
     {
         $at = $input->occurredAt;
         $open = $this->openSession($employee, $at);
@@ -183,7 +183,7 @@ class AttendanceRecorder
                 $session = $this->newSession($employee, $serviceDate, $organization, $settings, $anomalies);
                 $session->forceFill(['state' => SessionState::Working, 'opened_at' => $at])->save();
 
-                return [$session, false];
+                return $session;
 
             case AttendanceEventType::BreakStart:
                 if (! $open) {
@@ -194,7 +194,7 @@ class AttendanceRecorder
                 }
                 $open->forceFill(['state' => SessionState::OnBreak])->save();
 
-                return [$open, false];
+                return $open;
 
             case AttendanceEventType::BreakEnd:
                 if (! $open || $open->state !== SessionState::OnBreak) {
@@ -202,20 +202,16 @@ class AttendanceRecorder
                 }
                 $open->forceFill(['state' => SessionState::Working])->save();
 
-                return [$open, false];
+                return $open;
 
             case AttendanceEventType::Departure:
                 if ($open) {
-                    $autoClose = false;
-                    if ($open->state === SessionState::OnBreak) {
-                        if ($settings->break_on_departure_policy !== 'auto_close') {
-                            throw new AttendanceRefused('break_open', 'Pause en cours : pointez d\'abord le retour de pause.', ['state' => 'on_break']);
-                        }
-                        $autoClose = true;
+                    if ($open->state === SessionState::OnBreak && $settings->break_on_departure_policy !== 'auto_close') {
+                        throw new AttendanceRefused('break_open', 'Pause en cours : pointez d\'abord le retour de pause.', ['state' => 'on_break']);
                     }
                     $open->forceFill(['state' => SessionState::Closed, 'closed_at' => $at])->save();
 
-                    return [$open, $autoClose];
+                    return $open;
                 }
 
                 // Départ sans arrivée : accepté comme exception (§4.4), avec anomalie.
@@ -225,12 +221,12 @@ class AttendanceRecorder
                 $session->forceFill(['state' => SessionState::Closed, 'closed_at' => $at])->save();
                 $anomalies[] = ['departure_without_arrival', 'high', []];
 
-                return [$session, false];
+                return $session;
         }
     }
 
     /** @param list<array{0: string, 1: string, 2: array<string, mixed>}> $anomalies */
-    private function newSession(Employee $employee, string $serviceDate, Organization $organization, OrganizationSettings $settings, array &$anomalies): WorkSession
+    public function newSession(Employee $employee, string $serviceDate, Organization $organization, OrganizationSettings $settings, array &$anomalies): WorkSession
     {
         $expected = $this->schedules->for($employee, $serviceDate, $organization->timezone, $settings);
         if (! $expected) {
@@ -333,50 +329,114 @@ class AttendanceRecorder
         return $path;
     }
 
-    /** Retard, départ anticipé, pauses et durée nette, recalculés à partir des événements bruts (§5.3 à §5.6). */
-    private function recompute(WorkSession $session, Employee $employee, Organization $organization, OrganizationSettings $settings, bool $autoClosedBreak): void
+    /**
+     * Chronologie effective d'une session : événements bruts du kiosque, heures corrigées par les
+     * régularisations appliquées, et événements ajoutés par régularisation. Les valeurs sources restent en base.
+     *
+     * @return list<array{type: AttendanceEventType, time: CarbonImmutable, source: 'kiosk'|'adjustment', log: AttendanceLog|null, adjustment: AttendanceAdjustment|null, original_time: CarbonImmutable|null}>
+     */
+    public function timeline(WorkSession $session): array
     {
-        $logs = AttendanceLog::withoutGlobalScopes()->where('work_session_id', $session->id)
+        $logs = AttendanceLog::withoutGlobalScopes()->with('photo')->where('work_session_id', $session->id)
             ->where('processing_status', 'accepted')->orderBy('occurred_at')->orderBy('id')->get();
+        $adjustments = AttendanceAdjustment::withoutGlobalScopes()->with('author:id,name')
+            ->where('work_session_id', $session->id)->where('approval_state', 'applied')->orderBy('id')->get();
 
+        $events = [];
+        foreach ($logs as $log) {
+            // La dernière régularisation de cet événement fait foi.
+            $fix = $adjustments->where('source_attendance_log_id', $log->id)->last();
+            $events[] = [
+                'type' => $log->event_type,
+                'time' => CarbonImmutable::instance($fix ? $fix->corrected_time : $log->occurred_at),
+                'source' => 'kiosk',
+                'log' => $log,
+                'adjustment' => $fix,
+                'original_time' => $fix ? CarbonImmutable::instance($log->occurred_at) : null,
+            ];
+        }
+        foreach ($adjustments->whereNull('source_attendance_log_id') as $adjustment) {
+            $events[] = [
+                'type' => $adjustment->event_type,
+                'time' => CarbonImmutable::instance($adjustment->corrected_time),
+                'source' => 'adjustment',
+                'log' => null,
+                'adjustment' => $adjustment,
+                'original_time' => null,
+            ];
+        }
+        usort($events, fn ($a, $b) => $a['time'] <=> $b['time']);
+
+        return $events;
+    }
+
+    /** Recalcule une session après une régularisation. */
+    public function recomputeSession(WorkSession $session): void
+    {
+        $employee = Employee::withoutGlobalScopes()->findOrFail($session->employee_id);
+        $organization = Organization::query()->findOrFail($session->organization_id);
+        $settings = OrganizationSettings::withoutGlobalScopes()->where('organization_id', $organization->id)->firstOrFail();
+        $this->recompute($session, $employee, $organization, $settings);
+    }
+
+    /** Heures d'arrivée et de départ, état, retard, départ anticipé, pauses et durée nette, à partir de la chronologie effective (§5.3 à §5.6). */
+    private function recompute(WorkSession $session, Employee $employee, Organization $organization, OrganizationSettings $settings): void
+    {
+        $events = $this->timeline($session);
+
+        $arrival = null;
+        $departure = null;
         $breakSeconds = 0;
         $breakStart = null;
-        foreach ($logs as $log) {
-            if ($log->event_type === AttendanceEventType::BreakStart) {
-                $breakStart = $log->occurred_at;
-            } elseif ($log->event_type === AttendanceEventType::BreakEnd && $breakStart) {
-                $breakSeconds += $breakStart->diffInSeconds($log->occurred_at);
+        foreach ($events as $e) {
+            match ($e['type']) {
+                AttendanceEventType::Arrival => $arrival ??= $e['time'],
+                AttendanceEventType::Departure => $departure = $e['time'],
+                AttendanceEventType::BreakStart => $breakStart ??= $e['time'],
+                AttendanceEventType::BreakEnd => null,
+            };
+            if ($e['type'] === AttendanceEventType::BreakEnd && $breakStart) {
+                $breakSeconds += $breakStart->diffInSeconds($e['time']);
                 $breakStart = null;
             }
         }
         // Pause fermée automatiquement au départ, si l'organisation l'a choisi.
-        if ($breakStart && $autoClosedBreak && $session->closed_at) {
-            $breakSeconds += $breakStart->diffInSeconds($session->closed_at);
+        if ($breakStart && $departure && $settings->break_on_departure_policy === 'auto_close') {
+            $breakSeconds += $breakStart->diffInSeconds($departure);
             $breakStart = null;
         }
 
-        $expected = $session->expected_start
+        $state = match (true) {
+            $departure !== null => SessionState::Closed,
+            $breakStart !== null => SessionState::OnBreak,
+            default => SessionState::Working,
+        };
+
+        $expected = $session->expected_start || $session->expected_end
             ? $this->schedules->for($employee, $session->service_date->toDateString(), $organization->timezone, $settings)
             : null;
 
         $late = 0;
         $over = 0;
-        if ($session->opened_at && $session->expected_start) {
-            $late = max(0, intdiv((int) $session->expected_start->diffInSeconds($session->opened_at, false), 60));
+        if ($arrival && $session->expected_start) {
+            $late = max(0, intdiv((int) $session->expected_start->diffInSeconds($arrival, false), 60));
             $over = max(0, $late - ($expected->lateToleranceMinutes ?? $settings->late_tolerance_minutes));
         }
 
         $early = null;
-        if ($session->closed_at && $session->expected_end && $settings->early_leave_enabled) {
-            $gap = intdiv((int) $session->closed_at->diffInSeconds($session->expected_end, false), 60);
+        if ($departure && $session->expected_end && $settings->early_leave_enabled) {
+            $gap = intdiv((int) $departure->diffInSeconds($session->expected_end, false), 60);
             $tolerance = $expected->earlyLeaveToleranceMinutes ?? $settings->early_leave_tolerance_minutes;
             $early = $gap > $tolerance ? $gap : 0;
         }
 
-        $complete = $session->opened_at !== null && $session->closed_at !== null && $breakStart === null;
-        $net = $complete ? intdiv((int) $session->opened_at->diffInSeconds($session->closed_at) - (int) $breakSeconds, 60) : null;
+        $complete = $arrival !== null && $departure !== null && $breakStart === null;
+        $net = $complete ? intdiv((int) $arrival->diffInSeconds($departure) - (int) $breakSeconds, 60) : null;
 
         $session->forceFill([
+            'state' => $state,
+            'opened_at' => $arrival,
+            'closed_at' => $departure,
             'late_minutes' => $late,
             'late_over_tolerance_minutes' => $over,
             'early_leave_minutes' => $early,

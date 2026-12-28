@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\SessionState;
 use App\Models\Concerns\BelongsToOrganization;
+use App\Models\Concerns\HasPublicId;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
  * Les valeurs calculées (retard, net…) sont dérivées des événements bruts (attendance_logs).
  *
  * @property int $id
+ * @property string $public_id
  * @property int $organization_id
  * @property int $employee_id
  * @property Carbon $service_date
@@ -34,7 +36,7 @@ use Illuminate\Support\Carbon;
  */
 class WorkSession extends Model
 {
-    use BelongsToOrganization;
+    use BelongsToOrganization, HasPublicId;
 
     protected $guarded = ['id'];
 

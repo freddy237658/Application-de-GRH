@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Card, ErrorBox, Loading, PageHeader, Table } from '../../components/ui/kit'
 import { usePresence, type PresenceState } from './api'
 import { formatMinutes, formatTime } from './format'
+import { SessionDialog } from './SessionDialog'
 
 const pill: Record<PresenceState, [string, string]> = {
   working: ['Au travail', 'bg-green-50 text-green-800'],
@@ -14,6 +15,7 @@ export function PresencePage() {
   const presence = usePresence()
   const [filter, setFilter] = useState<PresenceState | ''>('')
   const [q, setQ] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
 
   const rows = useMemo(() => (presence.data?.data ?? [])
     .filter((r) => !filter || r.state === filter)
@@ -47,7 +49,9 @@ export function PresencePage() {
         <Table head={['Employé', 'Département', 'État', 'Arrivée', 'Départ', 'Retard', 'Temps net']} empty={rows.length === 0}>
           {rows.map((r) => (
             <tr key={r.employee.id} className="hover:bg-slate-50">
-              <td className="px-4 py-3"><p className="font-medium text-slate-900">{r.employee.name}</p><p className="text-xs text-slate-500">{r.employee.employee_number}</p></td>
+              <td className="px-4 py-3">{r.session
+                ? <button type="button" onClick={() => setOpen(r.session)} className="font-medium text-slate-900 hover:text-brand-700 hover:underline">{r.employee.name}</button>
+                : <p className="font-medium text-slate-900">{r.employee.name}</p>}<p className="text-xs text-slate-500">{r.employee.employee_number}</p></td>
               <td className="px-4 py-3 text-slate-600">{r.employee.department ?? '—'}</td>
               <td className="px-4 py-3">
                 <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${pill[r.state][1]}`}>{pill[r.state][0]}</span>
@@ -61,6 +65,7 @@ export function PresencePage() {
           ))}
         </Table>
       )}
+      {open && <SessionDialog id={open} onClose={() => setOpen(null)} />}
     </>
   )
 }

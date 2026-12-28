@@ -22,3 +22,4 @@ backend/.phpunit.result.cache
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+dump.rdb

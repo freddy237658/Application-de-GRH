@@ -54,6 +54,7 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
   - En base, seulement `token_hash` (SHA-256 du QR entier).
   - Le PDF est généré par dompdf (`resources/views/badges/*.blade.php`) et le QR par tc-lib-barcode en PNG. GD est requis.
   - Un seul badge actif par employé. Renouveler fait passer l'ancien à `replaced`.
+- **Plateforme (superadmin) :** rôle `platform_operator` (organization_id null). Connexion séparée `POST /api/v1/platform/auth/login` (l'opérateur est refusé sur `/auth/login`), routes `/api/v1/platform` derrière `EnsurePlatformOperator`, sans organisation courante : filtrer explicitement par organization_id. Front : `features/platform`, base `/innovtech` (`VITE_PLATFORM_PATH`).
 - **Kiosques (L2) :** routes dans `routes/kiosk.php`, montées hors du groupe `api` (pas de session ni de CSRF).
   - Middleware `AuthenticateDevice` : en-tête `Authorization: Device <64 car.>`, empreinte en base, puis fixe `CurrentOrganization`.
   - Sanctum n'accepte aucun jeton Bearer (`getAccessTokenFromRequestUsing` renvoie null).
@@ -72,6 +73,7 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
 - [x] L1 référentiel RH : départements, employés, horaires, paramètres.
 - [x] Authentification admin complète : inscription (interrupteur), confirmation d'e-mail, invitations, gestion des comptes, profil, mot de passe.
 - [x] L2 badges QR (émission, PDF carte/A4, révocation, renouvellement, expiration) et kiosques (jumelage, jeton, heartbeat, registre, résolution de badge, révocation).
+- [x] Espace superadministrateur INNOVTECH (branche `superadmin`) : organisations, invitation de l'administrateur, suspension.
 - [ ] L3 pointage en ligne : lecture QR caméra, action proposée, photo, sessions (démo tablette le 22 janvier 2027). Prochain lot.
 - [ ] L4 suivi RH.
 - [ ] L5 mode hors ligne.

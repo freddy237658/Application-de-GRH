@@ -15,7 +15,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Connexion de l'administration par session Sanctum (cookie HttpOnly + CSRF).
+ * Connexion de l'administration d'une organisation par session Sanctum (cookie HttpOnly + CSRF).
+ * Les opérateurs INNOVTECH ont leur propre point d'entrée (Platform\SessionController) :
+ * ici, leurs identifiants sont refusés comme des identifiants incorrects.
  */
 class SessionController extends Controller
 {
@@ -31,7 +33,8 @@ class SessionController extends Controller
         $valid = $user !== null
             && Hash::check($request->string('password')->toString(), $user->getAuthPassword())
             && $user->isActive()
-            && ($user->isPlatformOperator() || $user->organization?->isActive());
+            && ! $user->isPlatformOperator()
+            && $user->organization?->isActive();
 
         if (! $valid) {
             DB::table('failed_attempts')->insert([

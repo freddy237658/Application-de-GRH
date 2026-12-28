@@ -39,7 +39,7 @@ class AuditLogger
 
         return AuditLog::create([
             'organization_id' => $organizationId ?? $this->organization->id() ?? $actor?->organization_id,
-            'actor_type' => $actor ? 'user' : 'system',
+            'actor_type' => $actor ? ($actor->isPlatformOperator() ? 'operator' : 'user') : 'system',
             'actor_id' => $actor?->id,
             'action' => $action,
             'entity_type' => $entity ? class_basename($entity) : null,

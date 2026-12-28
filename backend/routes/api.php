@@ -15,13 +15,18 @@ use App\Http\Controllers\Api\V1\Auth\ProfileController;
 use App\Http\Controllers\Api\V1\Auth\RegistrationController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\Platform\DashboardController as PlatformDashboardController;
+use App\Http\Controllers\Api\V1\Platform\OrganizationController as PlatformOrganizationController;
+use App\Http\Controllers\Api\V1\Platform\SessionController as PlatformSessionController;
 use App\Http\Middleware\EnsureOrgAdmin;
+use App\Http\Middleware\EnsurePlatformOperator;
 use App\Http\Middleware\ResolveOrganization;
 use Illuminate\Support\Facades\Route;
 
 /*
 | API INNOVPOINTAGE — toutes les routes sont préfixées par /api/v1.
-| Espaces : auth (public), admin (session Sanctum + organisation), kiosk (jeton d'appareil) dans routes/kiosk.php.
+| Espaces : auth (public), admin (session Sanctum + organisation), platform (équipe INNOVTECH),
+| kiosk (jeton d'appareil) dans routes/kiosk.php.
 */
 Route::prefix('v1')->group(function () {
     Route::get('health', HealthController::class)->name('health');
@@ -85,5 +90,25 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('schedules', WorkScheduleController::class)->except('destroy');
         Route::post('schedules/{schedule}/deactivate', [WorkScheduleController::class, 'deactivate']);
         Route::post('schedules/{schedule}/assignments', [WorkScheduleController::class, 'assign']);
+    });
+
+    // Espace INNOVTECH (superadministrateur) : connexion distincte, réservée aux opérateurs plateforme.
+    Route::prefix('platform')->group(function () {
+        Route::post('auth/login', [PlatformSessionController::class, 'store'])->middleware('throttle:platform-login');
+
+        Route::middleware(['auth:sanctum', EnsurePlatformOperator::class])->group(function () {
+            Route::get('auth/me', [PlatformSessionController::class, 'show']);
+            Route::post('auth/logout', [PlatformSessionController::class, 'destroy']);
+
+            Route::get('dashboard', PlatformDashboardController::class);
+            Route::get('organizations', [PlatformOrganizationController::class, 'index']);
+            Route::post('organizations', [PlatformOrganizationController::class, 'store']);
+            Route::get('organizations/{organization}', [PlatformOrganizationController::class, 'show']);
+            Route::put('organizations/{organization}', [PlatformOrganizationController::class, 'update']);
+            Route::post('organizations/{organization}/suspend', [PlatformOrganizationController::class, 'suspend']);
+            Route::post('organizations/{organization}/activate', [PlatformOrganizationController::class, 'activate']);
+            Route::post('organizations/{organization}/admins', [PlatformOrganizationController::class, 'inviteAdmin']);
+            Route::post('organizations/{organization}/users/{user}/resend-invitation', [PlatformOrganizationController::class, 'resendInvitation']);
+        });
     });
 });

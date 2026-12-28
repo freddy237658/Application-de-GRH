@@ -34,6 +34,6 @@ class OrganizationFactory extends Factory
 
     public function suspended(): static
     {
-        return $this->state(['status' => 'suspended']);
+        return $this->state(['status' => 'suspended', 'suspended_at' => now(), 'suspension_reason' => 'Test']);
     }
 }

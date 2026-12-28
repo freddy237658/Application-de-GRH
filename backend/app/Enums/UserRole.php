@@ -13,7 +13,7 @@ enum UserRole: string
         return match ($this) {
             self::OrgAdmin => 'Administrateur',
             self::Hr => 'RH',
-            self::PlatformOperator => 'Opérateur INNOVTECH',
+            self::PlatformOperator => 'Superadministrateur INNOVTECH',
         };
     }
 }

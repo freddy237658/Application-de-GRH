@@ -17,7 +17,7 @@ export function ProfilePage() {
   if (!session) return null
   return (
     <>
-      <PageHeader title="Mon compte" description={`${session.user.role_label} · ${session.organization?.name ?? ''}`} />
+      <PageHeader title="Mon compte" description={`${session.user.role_label} · ${session.organization?.name ?? 'INNOVTECH'}`} />
       <div className="grid max-w-5xl gap-6 lg:grid-cols-2">
         <ProfileForm user={session.user} />
         <PasswordForm user={session.user} />

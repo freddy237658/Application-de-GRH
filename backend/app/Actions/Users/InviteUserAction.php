@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Un administrateur invite un compte RH ou administrateur de son organisation.
+ * Un administrateur invite un compte RH ou administrateur de son organisation,
+ * ou un opérateur INNOVTECH invite l'administrateur d'une organisation cliente.
  * Le compte reste « invité » (connexion impossible) jusqu'à ce que la personne choisisse son mot de passe.
  */
 class InviteUserAction
@@ -25,9 +26,14 @@ class InviteUserAction
 
     public function execute(User $inviter, string $name, string $email, UserRole $role): User
     {
-        $user = DB::transaction(function () use ($inviter, $name, $email, $role) {
+        return $this->into((int) $inviter->organization_id, $inviter, $name, $email, $role);
+    }
+
+    public function into(int $organizationId, User $inviter, string $name, string $email, UserRole $role): User
+    {
+        $user = DB::transaction(function () use ($organizationId, $inviter, $name, $email, $role) {
             $user = new User([
-                'organization_id' => $inviter->organization_id,
+                'organization_id' => $organizationId,
                 'name' => $name,
                 'email' => mb_strtolower($email),
                 // Mot de passe aléatoire jamais communiqué : remplacé à l'activation.
@@ -36,10 +42,12 @@ class InviteUserAction
                 'status' => UserStatus::Invited,
             ]);
             $user->invited_at = now();
-            $user->invited_by_id = $inviter->id;
+            // La clé étrangère (organization_id, invited_by_id) n'admet qu'un membre de l'organisation :
+            // l'opérateur INNOVTECH qui invite reste tracé dans le journal d'audit.
+            $user->invited_by_id = $inviter->organization_id === $organizationId ? $inviter->id : null;
             $user->save();
 
-            $this->audit->log('user.invited', $user, after: ['email' => $user->email, 'role' => $role->value], actor: $inviter);
+            $this->audit->log('user.invited', $user, after: ['email' => $user->email, 'role' => $role->value], actor: $inviter, organizationId: $organizationId);
 
             return $user;
         });
@@ -56,7 +64,7 @@ class InviteUserAction
         $user->notify(new UserInvitation(
             $token,
             (string) $user->organization?->name,
-            $inviter->name,
+            $inviter->isPlatformOperator() ? $inviter->name.' (INNOVTECH)' : $inviter->name,
             TokenPurpose::Invitation->ttlHours(),
         ));
     }

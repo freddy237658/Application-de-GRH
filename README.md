@@ -84,3 +84,12 @@ En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
 **Kiosque :**
 - Il s'authentifie par l'en-tête `Authorization: Device <jeton>` sur `/api/v1/kiosk/*` uniquement. La révocation coupe l'accès immédiatement.
 - La tâche `innov:badges:expire` (planifiée chaque nuit à 1 h) passe les badges arrivés à échéance en « expiré ». En production, lancez `php artisan schedule:work` ou une tâche cron.
+
+## Espace superadministrateur INNOVTECH
+
+- Connexion distincte : **`/innovtech/connexion`** (les entreprises se connectent sur `/login`). L'adresse peut être changée au build avec `VITE_PLATFORM_PATH`.
+- L'API correspondante est sous `/api/v1/platform` : un superadministrateur est refusé sur `/login`, et un compte d'entreprise est refusé sur la console.
+- Le superadministrateur crée une organisation et invite son administrateur par e-mail. Il peut modifier ses coordonnées, inviter un autre administrateur, renvoyer une invitation, et suspendre (avec un motif) ou réactiver l'organisation.
+- Une suspension coupe immédiatement les sessions, les connexions et les kiosques de l'organisation.
+- Pour créer un compte : `php artisan innov:operator:create email@innovtech.cm "Nom"`, qui affiche un mot de passe provisoire.
+- En local, le compte de démo est `superadmin@innovtech.local` / `Demo2026!pointage`.

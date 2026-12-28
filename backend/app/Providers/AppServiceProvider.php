@@ -27,6 +27,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by('email:'.mb_strtolower((string) $request->input('email'))),
             Limit::perMinute(5)->by('ip:'.$request->ip()),
         ]);
+        // Espace INNOVTECH : plus strict, et un plafond horaire par adresse IP.
+        RateLimiter::for('platform-login', fn (Request $request) => [
+            Limit::perMinute(5)->by('platform-email:'.mb_strtolower((string) $request->input('email'))),
+            Limit::perMinute(5)->by('platform-ip:'.$request->ip()),
+            Limit::perHour(20)->by('platform-ip-hour:'.$request->ip()),
+        ]);
         RateLimiter::for('password-reset', fn (Request $request) => Limit::perHour(3)->by('email:'.mb_strtolower((string) $request->input('email'))));
 
         RateLimiter::for('register', fn (Request $request) => Limit::perHour(5)->by('ip:'.$request->ip()));

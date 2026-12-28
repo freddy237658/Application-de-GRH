@@ -24,16 +24,7 @@ class ProvisionOrganizationAction
     public function execute(string $name, string $adminName, string $adminEmail, string $adminPassword, ?string $slug = null, bool $emailVerified = true, string $source = 'innovtech'): array
     {
         return DB::transaction(function () use ($name, $adminName, $adminEmail, $adminPassword, $slug, $emailVerified, $source) {
-            $organization = Organization::create([
-                'name' => $name,
-                'slug' => $slug ?? $this->uniqueSlug($name),
-                'timezone' => config('app.organization_default_timezone', 'Africa/Douala'),
-                'locale' => 'fr',
-            ]);
-
-            $settings = new OrganizationSettings;
-            $settings->organization_id = $organization->id;
-            $settings->save();
+            $organization = $this->createOrganization($name, $slug);
 
             $admin = new User([
                 'organization_id' => $organization->id,
@@ -58,7 +49,24 @@ class ProvisionOrganizationAction
         });
     }
 
-    private function uniqueSlug(string $name): string
+    /** Organisation et paramètres par défaut, sans compte (à appeler dans une transaction). */
+    public function createOrganization(string $name, ?string $slug = null, ?string $timezone = null): Organization
+    {
+        $organization = Organization::create([
+            'name' => $name,
+            'slug' => $slug ?: $this->uniqueSlug($name),
+            'timezone' => $timezone ?? config('app.organization_default_timezone', 'Africa/Douala'),
+            'locale' => 'fr',
+        ]);
+
+        $settings = new OrganizationSettings;
+        $settings->organization_id = $organization->id;
+        $settings->save();
+
+        return $organization;
+    }
+
+    public function uniqueSlug(string $name): string
     {
         $base = Str::limit(Str::slug($name) ?: 'organisation', 70, '');
         $slug = $base;

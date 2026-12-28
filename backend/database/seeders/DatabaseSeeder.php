@@ -9,7 +9,8 @@ use Illuminate\Database\Seeder;
 
 /**
  * Données de démonstration pour le développement local uniquement.
- * Connexion : admin@demo.innovpointage.local / Demo2026!pointage
+ * Organisation : admin@demo.innovpointage.local / Demo2026!pointage (sur /login)
+ * Superadministrateur INNOVTECH : superadmin@innovtech.local / Demo2026!pointage (sur /innovtech/connexion)
  */
 class DatabaseSeeder extends Seeder
 {
@@ -32,6 +33,16 @@ class DatabaseSeeder extends Seeder
         ]);
         $hr->email_verified_at = now();
         $hr->save();
+
+        $operator = new User([
+            'organization_id' => null,
+            'name' => 'Équipe INNOVTECH',
+            'email' => 'superadmin@innovtech.local',
+            'password' => 'Demo2026!pointage',
+            'role' => UserRole::PlatformOperator,
+        ]);
+        $operator->email_verified_at = now();
+        $operator->save();
 
         // Seconde organisation, pour vérifier l'isolation à la main.
         $provision->execute(

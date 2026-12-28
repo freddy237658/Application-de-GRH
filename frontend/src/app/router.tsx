@@ -20,6 +20,13 @@ import { EmployeesPage } from '../features/employees/EmployeesPage'
 import { EmployeeDetailPage } from '../features/employees/EmployeeDetailPage'
 import { SchedulesPage } from '../features/schedules/SchedulesPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { platformPath } from '../features/platform/paths'
+import { PlatformLoginPage } from '../features/platform/PlatformLoginPage'
+import { PlatformLayout } from '../features/platform/PlatformLayout'
+import { RequirePlatform } from '../features/platform/RequirePlatform'
+import { PlatformDashboardPage } from '../features/platform/PlatformDashboardPage'
+import { OrganizationsPage } from '../features/platform/OrganizationsPage'
+import { OrganizationDetailPage } from '../features/platform/OrganizationDetailPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/admin" replace /> },
@@ -48,6 +55,18 @@ export const router = createBrowserRouter([
       { path: 'devices', element: <DevicesPage /> },
       { path: 'users', element: <UsersPage /> },
       { path: 'profile', element: <ProfilePage /> },
+    ],
+  },
+  // Espace INNOVTECH (superadministrateur) : connexion et adresse distinctes de celles des entreprises.
+  { path: platformPath.login, element: <PlatformLoginPage /> },
+  {
+    path: platformPath.base,
+    element: <RequirePlatform><PlatformLayout /></RequirePlatform>,
+    children: [
+      { index: true, element: <PlatformDashboardPage /> },
+      { path: 'organisations', element: <OrganizationsPage /> },
+      { path: 'organisations/:id', element: <OrganizationDetailPage /> },
+      { path: 'compte', element: <ProfilePage /> },
     ],
   },
   // Le kiosque n'utilise pas de compte : il est associé par code de jumelage (jeton d'appareil).

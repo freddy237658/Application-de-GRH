@@ -143,4 +143,58 @@ describe('Kiosque', () => {
     expect(queued).toMatchObject({ type: 'arrival', wasOffline: true, selectionMode: 'auto' })
     expect(queued.photo).not.toBeNull()
   }, 15000)
+
+  it('pointe sans badge avec le matricule et le code PIN, photo obligatoire même pour une pause', async () => {
+    await setMeta('token', 't'.repeat(64))
+    await setMeta('identity', identity)
+    const sent: FormData[] = []
+    const pins: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/kiosk/pin/resolve')) {
+        const body = JSON.parse(String(init?.body))
+        pins.push(body)
+        if (body.pin !== '4826') return json({ message: 'Matricule ou code PIN incorrect.', code: 'pin_invalid' }, 422)
+        return json({ badge: null, pin_ticket: 'ticket-signe', employee: { id: 'e1', name: 'Martin Kamga', first_name: 'Martin', employee_number: 'EMP-1', job_title: null },
+          presence: { state: 'working', proposed: null, allowed: ['break_start', 'departure'], opened_at: '2026-12-28T07:02:00Z', closed_at: null } })
+      }
+      if (url.endsWith('/kiosk/attendance')) {
+        sent.push(init?.body as FormData)
+        return json({ status: 'accepted', message: 'Bonne pause Martin.', event: { capture_status: 'captured' }, employee: {}, session: {} }, 201)
+      }
+      if (url.endsWith('/kiosk/registry')) return json(registry)
+      if (url.endsWith('/kiosk/config')) return json({ ...identity, settings: { photo_required: true, sound_enabled: false, pin_enabled: true }, server_time: '' })
+      return json({ server_time: '', clock_suspect: false })
+    }))
+    render(<KioskHomePage />)
+    await userEvent.click(await screen.findByRole('button', { name: /Pas de badge/ }))
+    await userEvent.type(screen.getByLabelText('Matricule'), 'emp-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Suivant' }))
+    for (const d of '1111') await userEvent.click(screen.getByRole('button', { name: d }))
+    expect(await screen.findByText('Matricule ou code PIN incorrect.')).toBeInTheDocument()
+
+    for (const d of '4826') await userEvent.click(screen.getByRole('button', { name: d }))
+    expect(await screen.findByText('Martin Kamga')).toBeInTheDocument()
+    expect(screen.getByText(/photo obligatoire/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Début de pause/ }))
+    expect(await screen.findByText('Bonne pause Martin.', {}, { timeout: 6000 })).toBeInTheDocument()
+    expect(pins[1]).toEqual({ employee_number: 'EMP-1', pin: '4826' })
+    expect(sent[0].get('pin_ticket')).toBe('ticket-signe')
+    expect(sent[0].get('qr')).toBeNull()
+    expect(sent[0].get('photo')).toBeInstanceOf(Blob)
+    // Le code n'est jamais gardé sur la tablette.
+    expect(JSON.stringify(await kioskDb.outbox.toArray())).not.toContain('4826')
+  }, 15000)
+
+  it('cache le code PIN quand il est désactivé', async () => {
+    await setMeta('token', 't'.repeat(64))
+    await setMeta('identity', identity)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/kiosk/registry')) return json(registry)
+      if (url.endsWith('/kiosk/config')) return json({ ...identity, settings: { pin_enabled: false }, server_time: '' })
+      return json({ server_time: '', clock_suspect: false })
+    }))
+    render(<KioskHomePage />)
+    expect(await screen.findByText('Présentez votre badge')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Pas de badge/ })).toBeNull()
+  })
 })

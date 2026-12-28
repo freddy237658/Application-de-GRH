@@ -41,6 +41,7 @@ export function AttendanceLogPage() {
                 <td className="px-4 py-3">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${typeStyle[l.type]}`}>{l.type_label}</span>
                   {l.selection_mode === 'manual' && <span className="ml-2 text-xs text-slate-500">choix manuel</span>}
+                  {l.identification === 'pin' && <span className="ml-2 rounded bg-violet-50 px-1.5 py-0.5 text-xs text-violet-800">code PIN</span>}
                   {l.was_offline && <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800" title={l.received_at ? `Reçu à ${formatTime(l.received_at)}` : undefined}>hors ligne</span>}
                   {l.processing_status === 'conflict' && <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">conflit, non compté</span>}
                 </td>

@@ -121,3 +121,11 @@ En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
 - L'écart d'horloge de la tablette, mesuré au dernier contact, accompagne chaque pointage hors ligne (horloge suspecte au-delà de 2 minutes).
 - **Synchronisations** (`/admin/synchronisations`) : file en attente par kiosque, lots reçus, conflits.
 - Pour essayer la version installable en local : `npm run build && npm run preview` (port 4173), puis ouvrir `http://localhost:4173/kiosk`.
+
+## Pointage sans badge : matricule et code PIN
+
+- Pour un badge oublié ou perdu. Sur la fiche employé, **Code PIN de secours** › **Créer un code** : le serveur tire un code à 4 chiffres, affiché une seule fois, à remettre en main propre. **Nouveau code** remplace l'ancien, **Retirer** le supprime.
+- Sur la tablette : **Pas de badge ? Matricule et code**, puis le matricule et le code. La photo est alors obligatoire pour chaque pointage (pauses comprises) et chaque pointage apparaît dans **Anomalies** (« Pointage par code PIN ») et porte l'étiquette « code PIN » dans le journal.
+- 5 codes faux bloquent le code 15 minutes. Le message ne dit jamais si le matricule existe.
+- En ligne seulement : les codes ne quittent jamais le serveur.
+- Désactivable dans **Paramètres** (« Pointage de secours par matricule et code PIN »).

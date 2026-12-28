@@ -16,6 +16,7 @@ export class OfflineRefusal extends Error {
 /** Écrit le pointage sur la tablette avant toute confirmation (§7.1). Bloque si la file est pleine, n'efface jamais. */
 export async function enqueue(input: {
   qr: string; type: EventType; selectionMode: 'auto' | 'manual'; photo: Blob | null; gps: GpsFix | null; employeeName: string; offline: boolean; limit?: number
+  employeeId?: string; pinTicket?: string | null
 }): Promise<OutboxEntry> {
   const limit = input.limit ?? DEFAULT_QUEUE_LIMIT
   if ((await kioskDb.outbox.count()) >= limit) throw new QueueFull('Mémoire de pointage pleine : reconnectez la tablette à Internet avant de continuer.')
@@ -23,6 +24,8 @@ export async function enqueue(input: {
     uuid: crypto.randomUUID(),
     sequence: await nextSequence(),
     qr: input.qr.trim(),
+    pinTicket: input.pinTicket ?? null,
+    employeeId: input.employeeId,
     type: input.type,
     selectionMode: input.selectionMode,
     occurredAt: new Date().toISOString(),
@@ -97,8 +100,8 @@ async function run(): Promise<FlushResult> {
       }
       const e = err as ApiError
       await kioskDb.transaction('rw', kioskDb.outbox, kioskDb.failed, async () => {
-        const { photo: _photo, qr: _qr, ...rest } = queued
-        void _photo; void _qr
+        const { photo: _photo, qr: _qr, pinTicket: _ticket, ...rest } = queued
+        void _photo; void _qr; void _ticket
         await kioskDb.failed.put({ ...rest, code: e.code ?? 'rejected', message: e.message, failedAt: new Date().toISOString() })
         await kioskDb.outbox.delete(entry.uuid)
       })
@@ -111,8 +114,8 @@ async function run(): Promise<FlushResult> {
 }
 
 async function rememberPresenceAfter(entry: OutboxEntry): Promise<void> {
-  const r = await kioskDb.registry.get(await hashQr(entry.qr))
-  if (r) await recordLocalPresence(r.employee.id, entry.type, entry.occurredAt)
+  const id = entry.employeeId ?? (entry.qr ? (await kioskDb.registry.get(await hashQr(entry.qr)))?.employee.id : undefined)
+  if (id) await recordLocalPresence(id, entry.type, entry.occurredAt)
 }
 
 /** Met à jour l'état de présence connu de la tablette après un pointage confirmé. */

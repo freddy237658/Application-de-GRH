@@ -34,6 +34,7 @@ use Illuminate\Support\Carbon;
  * @property string $capture_status
  * @property string $processing_status
  * @property string|null $rejection_reason
+ * @property string $identification_method
  * @property int|null $sync_batch_id
  * @property-read Employee $employee
  * @property-read Device $device

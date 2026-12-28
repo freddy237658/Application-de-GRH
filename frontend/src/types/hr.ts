@@ -34,6 +34,7 @@ export type Employee = {
   hire_date: string | null
   status: Status
   deactivated_at: string | null
+  pin?: { set: boolean; set_at: string | null; locked_until: string | null }
   schedule_assignments?: ScheduleAssignment[]
 }
 
@@ -67,6 +68,7 @@ export type Settings = {
   photo_missing_policy: 'keep_with_anomaly' | 'block'
   photo_retention_days: number
   gps_enabled: boolean
+  pin_fallback_enabled?: boolean
   badge_validity_days: number | null
   open_session_alert_hours: number
   break_on_departure_policy: 'require_close' | 'auto_close'

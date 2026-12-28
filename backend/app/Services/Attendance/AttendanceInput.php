@@ -25,5 +25,7 @@ final readonly class AttendanceInput
         /** Hors ligne : décalage de l'horloge de la tablette mesuré au dernier contact avec le serveur (secondes). */
         public ?int $clockOffsetSeconds = null,
         public ?int $syncBatchId = null,
+        /** qr (badge), pin (matricule + code, sans badge) ou nfc. */
+        public string $identificationMethod = 'qr',
     ) {}
 }

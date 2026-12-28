@@ -32,6 +32,7 @@ export function SettingsPage() {
       photo_missing_policy: f.get('photo_missing_policy') as Settings['photo_missing_policy'],
       photo_retention_days: n('photo_retention_days'),
       gps_enabled: f.get('gps_enabled') === 'on',
+      pin_fallback_enabled: f.get('pin_fallback_enabled') === 'on',
       open_session_alert_hours: n('open_session_alert_hours'),
       break_on_departure_policy: f.get('break_on_departure_policy') as Settings['break_on_departure_policy'],
       sound_enabled: f.get('sound_enabled') === 'on',
@@ -78,6 +79,7 @@ export function SettingsPage() {
           <Field label="Conservation des photos (jours)" name="photo_retention_days" type="number" min={1} max={3650} defaultValue={s.photo_retention_days} />
           {check('gps_enabled', 'Enregistrer la position GPS du kiosque')}
           {check('sound_enabled', 'Signal sonore au pointage')}
+          {check('pin_fallback_enabled', 'Pointage de secours par matricule et code PIN (badge oublié), avec photo obligatoire')}
         </Card>
         <Btn type="submit" loading={save.isPending}>Enregistrer les paramètres</Btn>
       </form>

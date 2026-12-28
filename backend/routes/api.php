@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Admin\DashboardController;
 use App\Http\Controllers\Api\V1\Admin\DepartmentController;
 use App\Http\Controllers\Api\V1\Admin\DeviceController;
 use App\Http\Controllers\Api\V1\Admin\EmployeeController;
+use App\Http\Controllers\Api\V1\Admin\EmployeePinController;
 use App\Http\Controllers\Api\V1\Admin\JustificationController;
 use App\Http\Controllers\Api\V1\Admin\OrganizationController;
 use App\Http\Controllers\Api\V1\Admin\SessionController as WorkSessionController;
@@ -88,6 +89,8 @@ Route::prefix('v1')->group(function () {
         Route::post('badges/{badge}/renew', [BadgeController::class, 'renew']);
         Route::get('employees/{employee}/badges', [BadgeController::class, 'history']);
         Route::post('employees/{employee}/badges', [BadgeController::class, 'store']);
+        Route::post('employees/{employee}/pin', [EmployeePinController::class, 'store']);
+        Route::delete('employees/{employee}/pin', [EmployeePinController::class, 'destroy']);
 
         Route::apiResource('devices', DeviceController::class)->except('destroy');
         Route::post('devices/{device}/pairing-code', [DeviceController::class, 'pairingCode']);

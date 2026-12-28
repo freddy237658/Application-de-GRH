@@ -15,7 +15,10 @@ export type PresenceEntry = { employee_id: string; state: 'working' | 'on_break'
 export type OutboxEntry = {
   uuid: string
   sequence: number
+  /** QR du badge, ou vide pour un pointage par code PIN (le ticket signé le remplace ; le code n'est jamais gardé). */
   qr: string
+  pinTicket?: string | null
+  employeeId?: string
   type: EventType
   selectionMode: 'auto' | 'manual'
   occurredAt: string
@@ -30,7 +33,7 @@ export type OutboxEntry = {
   lastError: string | null
 }
 /** Pointage refusé par le serveur à la synchronisation : conservé et signalé, jamais effacé en silence. */
-export type FailedEntry = Omit<OutboxEntry, 'photo' | 'qr'> & { code: string; message: string; failedAt: string }
+export type FailedEntry = Omit<OutboxEntry, 'photo' | 'qr' | 'pinTicket'> & { code: string; message: string; failedAt: string }
 
 export class KioskDb extends Dexie {
   meta!: EntityTable<KioskMeta, 'key'>

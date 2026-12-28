@@ -9,7 +9,7 @@ export type KioskIdentity = {
   organization: { id: string; name: string; timezone?: string }
 }
 export type KioskConfig = KioskIdentity & {
-  settings: { photo_required: boolean; gps_enabled: boolean; sound_enabled: boolean; offline_queue_limit: number; offline_queue_warning: number; registry_ttl_hours: number; clock_skew_threshold_seconds: number }
+  settings: { photo_required: boolean; gps_enabled: boolean; sound_enabled: boolean; offline_queue_limit: number; offline_queue_warning: number; registry_ttl_hours: number; clock_skew_threshold_seconds: number; pin_enabled?: boolean }
   server_time: string
   last_sequence?: number
 }
@@ -105,7 +105,7 @@ export type Presence = {
   closed_at: string | null
 }
 export type ResolvedBadge = {
-  badge: { number: string; expires_at: string | null }
+  badge: { number: string; expires_at: string | null } | null
   employee: { id: string; name: string; first_name: string; employee_number: string; job_title: string | null }
   presence: Presence
 }
@@ -118,6 +118,11 @@ export type AttendanceResult = {
   code?: string
 }
 export type GpsFix = { latitude: number; longitude: number; accuracy: number; capturedAt: string }
+
+/** Sans badge : matricule + code PIN (en ligne seulement). Renvoie la même réponse qu'un badge, avec un ticket signé. */
+export async function resolvePin(employeeNumber: string, pin: string): Promise<ResolvedBadge & { pin_ticket: string }> {
+  return call('/pin/resolve', { method: 'POST', body: JSON.stringify({ employee_number: employeeNumber.trim(), pin }) }, await token())
+}
 
 /** Vérifie un badge lu et renvoie l'état de présence de l'employé avec l'action proposée. */
 export async function resolveBadge(qr: string): Promise<ResolvedBadge> {
@@ -136,7 +141,8 @@ export async function nextSequence(): Promise<number> {
 /** Envoie un pointage de la file locale. Le même event_uuid peut être renvoyé sans créer de doublon. */
 export async function sendQueued(entry: OutboxEntry, batchUuid?: string): Promise<AttendanceResult> {
   const form = new FormData()
-  form.append('qr', entry.qr)
+  if (entry.pinTicket) form.append('pin_ticket', entry.pinTicket)
+  else form.append('qr', entry.qr)
   form.append('event_uuid', entry.uuid)
   form.append('event_type', entry.type)
   form.append('selection_mode', entry.selectionMode)

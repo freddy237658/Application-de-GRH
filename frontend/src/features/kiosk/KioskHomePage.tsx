@@ -176,6 +176,7 @@ function ReadyScreen({ identity, onRevoked }: { identity: KioskIdentity; onRevok
           gpsEnabled: config?.settings.gps_enabled ?? false,
           timezone,
           queueLimit,
+          pinEnabled: (config?.settings.pin_enabled ?? false) && online,
         }}
         onUnauthorized={onRevoked}
         onNetwork={setOnline}

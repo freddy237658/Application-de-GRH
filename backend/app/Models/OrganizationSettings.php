@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $photo_missing_policy
  * @property int $photo_retention_days
  * @property bool $gps_enabled
+ * @property bool $pin_fallback_enabled
  * @property int|null $badge_validity_days
  * @property int $offline_queue_limit
  * @property int $offline_queue_warning
@@ -41,6 +42,7 @@ class OrganizationSettings extends Model
             'early_leave_enabled' => 'boolean',
             'photo_required' => 'boolean',
             'gps_enabled' => 'boolean',
+            'pin_fallback_enabled' => 'boolean',
             'sound_enabled' => 'boolean',
             'extra' => 'array',
         ];

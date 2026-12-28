@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { EmployeePinCard } from './EmployeePinCard'
 import { EmployeeAttendanceCard } from '../attendance/EmployeeAttendanceCard'
 import { ArrowLeft } from 'lucide-react'
 import { Link, useParams } from 'react-router'
@@ -65,6 +66,7 @@ export function EmployeeDetailPage() {
             </ul>
           ) : <p className="text-sm text-slate-500">Aucun horaire affecté. Affectez-en un depuis la page Horaires.</p>}
         </Card>
+        <EmployeePinCard employee={e} />
         <EmployeeAttendanceCard employeeId={e.id} />
       </div>
       {editing && <EmployeeForm employee={e} onClose={() => setEditing(false)} />}

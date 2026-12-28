@@ -34,6 +34,7 @@ export type AttendanceEntry = {
   early_leave_minutes: number | null
   gps: { lat: number; lng: number; accuracy_m: number | null } | null
   was_offline?: boolean
+  identification?: 'qr' | 'pin' | 'nfc'
   received_at?: string
   processing_status?: 'accepted' | 'duplicate' | 'conflict' | 'rejected'
 }
@@ -78,7 +79,7 @@ export type SessionSummary = {
 }
 export type TimelineEvent = {
   type: 'arrival' | 'break_start' | 'break_end' | 'departure'; type_label: string; time: string; source: 'kiosk' | 'adjustment'
-  event: string | null; device_time: string | null; received_at: string | null; capture_status: string | null; has_photo: boolean; was_offline?: boolean
+  event: string | null; device_time: string | null; received_at: string | null; capture_status: string | null; has_photo: boolean; was_offline?: boolean; identification?: string | null
   original_time: string | null; adjustment: { id: string; reason: string; author: string; at: string } | null
 }
 export type SessionDetail = SessionSummary & { employee: EmployeeRef; timeline: TimelineEvent[]; anomalies: Anomaly[]; justifications: Justification[] }

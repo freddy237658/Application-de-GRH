@@ -10,11 +10,13 @@ use App\Http\Controllers\Controller;
 use App\Models\AttendanceLog;
 use App\Models\Device;
 use App\Models\DeviceSyncBatch;
+use App\Models\Employee;
 use App\Models\EmployeeBadge;
 use App\Models\OrganizationSettings;
 use App\Services\Attendance\AttendanceInput;
 use App\Services\Attendance\AttendanceRecorder;
 use App\Services\Badge\BadgeTokenService;
+use App\Services\Pin\PinService;
 use App\Support\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -85,6 +87,7 @@ class KioskController extends Controller
                 'offline_queue_warning' => $settings->offline_queue_warning,
                 'registry_ttl_hours' => $settings->registry_ttl_hours,
                 'clock_skew_threshold_seconds' => $settings->clock_skew_threshold_seconds,
+                'pin_enabled' => $settings->pin_fallback_enabled,
             ],
             'server_time' => now()->toIso8601String(),
             // Après un réenrôlement, la tablette reprend sa numérotation après le dernier pointage reçu.
@@ -186,6 +189,67 @@ class KioskController extends Controller
         ]);
     }
 
+    /**
+     * Pointage sans badge : matricule + code PIN (en ligne seulement, les codes ne quittent jamais le serveur).
+     * Réponse identique à resolveBadge, avec un ticket signé à joindre au pointage.
+     */
+    public function resolvePin(Request $request, PinService $pins, AttendanceRecorder $recorder): JsonResponse
+    {
+        $data = $request->validate([
+            'employee_number' => ['required', 'string', 'max:30'],
+            'pin' => ['required', 'string', 'regex:/^[0-9]{4,8}$/'],
+        ], ['pin.regex' => 'Le code se compose de chiffres uniquement.']);
+
+        $device = $this->device($request);
+        $settings = OrganizationSettings::query()->firstOrFail();
+        if (! $settings->pin_fallback_enabled) {
+            return response()->json(['message' => 'Le pointage par code n’est pas activé. Adressez-vous aux RH.', 'code' => 'pin_disabled'], 403);
+        }
+        // Même plafond que les badges invalides : un kiosque ne sert pas à deviner des codes.
+        $limiterKey = 'kiosk-invalid-badge:'.$device->id;
+        if (RateLimiter::tooManyAttempts($limiterKey, self::INVALID_BADGES_PER_MINUTE)) {
+            return response()->json(['message' => 'Trop d’essais. Patientez quelques secondes.', 'code' => 'too_many_invalid_badges', 'retry_after' => RateLimiter::availableIn($limiterKey)], 429);
+        }
+
+        $number = trim($data['employee_number']);
+        $employee = Employee::query()->whereRaw('lower(employee_number) = ?', [mb_strtolower($number)])->first();
+        $result = match (true) {
+            $employee === null => 'unknown',
+            $employee->status !== RecordStatus::Active => 'inactive_employee',
+            default => $pins->check($employee, $data['pin']),
+        };
+
+        if ($result !== 'ok') {
+            RateLimiter::hit($limiterKey, 30);
+            DB::table('failed_attempts')->insert([
+                'organization_id' => $device->organization_id,
+                'device_id' => $device->id,
+                'kind' => 'pin',
+                'fingerprint' => hash('sha256', 'pin|'.mb_strtolower($number)),
+                'reason' => $result === 'locked' ? 'pin_locked' : $result,
+                'occurred_at' => now(),
+            ]);
+
+            return match ($result) {
+                'locked' => response()->json(['message' => 'Trop d’erreurs : ce code est bloqué '.PinService::LOCK_MINUTES.' minutes. Adressez-vous aux RH.', 'code' => 'pin_locked'], 423),
+                'inactive_employee' => response()->json(['message' => $this->refusalMessage('employee_inactive'), 'code' => 'employee_inactive'], 422),
+                // Matricule inconnu, sans code ou code faux : même réponse, pour ne rien révéler.
+                default => response()->json(['message' => 'Matricule ou code incorrect.', 'code' => 'pin_invalid'], 422),
+            };
+        }
+
+        /** @var Employee $employee */
+        $organization = $this->current->get();
+        assert($organization !== null);
+
+        return response()->json([
+            'badge' => null,
+            'employee' => $this->employeeInfo($employee),
+            'presence' => $recorder->presence($employee, $organization, $settings)->toArray(),
+            'pin_ticket' => $pins->ticket($employee, $device),
+        ]);
+    }
+
     /** Vérification en ligne d'un QR lu par le kiosque. */
     public function resolveBadge(Request $request, BadgeTokenService $tokens, AttendanceRecorder $recorder): JsonResponse
     {
@@ -212,7 +276,9 @@ class KioskController extends Controller
     public function record(Request $request, BadgeTokenService $tokens, AttendanceRecorder $recorder): JsonResponse
     {
         $data = $request->validate([
-            'qr' => ['required', 'string', 'max:200'],
+            'qr' => ['required_without:pin_ticket', 'nullable', 'string', 'max:200'],
+            // Sans badge : ticket signé obtenu par /pin/resolve (matricule + code PIN), jamais le code lui-même.
+            'pin_ticket' => ['required_without:qr', 'nullable', 'string', 'max:300'],
             'event_uuid' => ['required', 'uuid'],
             'event_type' => ['required', Rule::enum(AttendanceEventType::class)],
             'selection_mode' => ['required', Rule::in(['auto', 'manual'])],
@@ -259,7 +325,29 @@ class KioskController extends Controller
             registryStale: (bool) ($data['registry_stale'] ?? false),
             clockOffsetSeconds: isset($data['clock_offset_seconds']) ? (int) $data['clock_offset_seconds'] : null,
             syncBatchId: $batch?->id,
+            identificationMethod: isset($data['pin_ticket']) ? 'pin' : 'qr',
         );
+
+        if (isset($data['pin_ticket'])) {
+            $employee = app(PinService::class)->employeeFromTicket($data['pin_ticket'], $device, $input->occurredAt);
+            if ($employee === null) {
+                $batch?->count('rejected', 'pin_ticket_invalid');
+
+                return response()->json(['message' => 'Code expiré : saisissez de nouveau votre matricule et votre code.', 'code' => 'pin_ticket_invalid', 'status' => 'rejected'], 422);
+            }
+            $active = $employee->status === RecordStatus::Active || ($offline && $employee->deactivated_at?->gt($input->occurredAt));
+            if (! $active) {
+                if (! $offline) {
+                    return response()->json(['message' => $this->refusalMessage('employee_inactive'), 'code' => 'employee_inactive'], 422);
+                }
+                $result = $recorder->recordConflict($device, $employee, $input, 'employee_inactive', $this->refusalMessage('employee_inactive'));
+            } else {
+                $result = $recorder->record($device, $employee, $input);
+            }
+            $batch?->count($result['status'], $result['status'] === 'conflict' ? $result['log']->rejection_reason : null);
+
+            return $this->recordResponse($result, $employee);
+        }
 
         if ($offline) {
             // Hors ligne, le badge était accepté par le registre local : un refus serveur devient un conflit conservé.
@@ -281,6 +369,14 @@ class KioskController extends Controller
         }
         $batch?->count($result['status'], $result['status'] === 'conflict' ? $result['log']->rejection_reason : null);
 
+        return $this->recordResponse($result, $badge->employee);
+    }
+
+    /**
+     * @param  array{status: string, log: AttendanceLog}  $result
+     */
+    private function recordResponse(array $result, Employee $employee): JsonResponse
+    {
         $log = $result['log'];
         if ($result['status'] === 'conflict' || $log->processing_status === 'conflict') {
             return response()->json([
@@ -288,14 +384,14 @@ class KioskController extends Controller
                 'message' => 'Pointage conservé : les RH vont le vérifier.',
                 'code' => $log->rejection_reason,
                 'event' => ['id' => $log->event_uuid, 'type' => $log->event_type->value, 'label' => $log->event_type->label(), 'occurred_at' => $log->occurred_at->toIso8601String(), 'capture_status' => $log->capture_status],
-                'employee' => $this->employeeInfo($badge),
+                'employee' => $this->employeeInfo($employee),
             ], 200);
         }
         $session = $log->workSession;
         $organization = $this->current->get();
         assert($organization !== null && $session !== null);
         $time = $log->occurred_at->setTimezone($organization->timezone)->format('H:i');
-        $first = $badge->employee->first_name;
+        $first = $employee->first_name;
 
         return response()->json([
             'status' => $result['status'],
@@ -312,7 +408,7 @@ class KioskController extends Controller
                 'occurred_at' => $log->occurred_at->toIso8601String(),
                 'capture_status' => $log->capture_status,
             ],
-            'employee' => $this->employeeInfo($badge),
+            'employee' => $this->employeeInfo($employee),
             'session' => [
                 'state' => $session->state->value,
                 'late_minutes' => $session->late_over_tolerance_minutes > 0 ? $session->late_minutes : 0,
@@ -394,9 +490,9 @@ class KioskController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function employeeInfo(EmployeeBadge $badge): array
+    private function employeeInfo(EmployeeBadge|Employee $who): array
     {
-        $employee = $badge->employee;
+        $employee = $who instanceof EmployeeBadge ? $who->employee : $who;
 
         return [
             'id' => $employee->public_id,

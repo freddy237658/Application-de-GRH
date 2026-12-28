@@ -42,7 +42,7 @@ class AttendanceRecorder
     /**
      * @return array{status: 'accepted'|'duplicate', log: AttendanceLog}
      */
-    public function record(Device $device, EmployeeBadge $badge, AttendanceInput $input): array
+    public function record(Device $device, EmployeeBadge|Employee $who, AttendanceInput $input): array
     {
         if ($existing = $this->existing($device, $input->eventUuid)) {
             return ['status' => 'duplicate', 'log' => $existing];
@@ -51,8 +51,10 @@ class AttendanceRecorder
         $storedPath = null;
 
         try {
-            return DB::transaction(function () use ($device, $badge, $input, &$storedPath) {
-                $employee = $badge->employee;
+            return DB::transaction(function () use ($device, $who, $input, &$storedPath) {
+                // Badge QR, ou employé identifié par matricule + code PIN (pas de badge).
+                $badge = $who instanceof EmployeeBadge ? $who : null;
+                $employee = $who instanceof EmployeeBadge ? $who->employee : $who;
 
                 // Un seul pointage à la fois par employé : les règles lisent puis écrivent la session.
                 DB::select('select pg_advisory_xact_lock(43, ?)', [$employee->id]);
@@ -82,7 +84,7 @@ class AttendanceRecorder
                         throw $refused;
                     }
 
-                    return $this->storeConflict($device, $badge, $input, $organization, $refused->reason, $refused->getMessage(), $storedPath);
+                    return $this->storeConflict($device, $who, $input, $organization, $refused->reason, $refused->getMessage(), $storedPath);
                 }
 
                 $skew = $this->skew($input);
@@ -97,7 +99,8 @@ class AttendanceRecorder
                     'event_uuid' => $input->eventUuid,
                     'organization_id' => $organization->id,
                     'employee_id' => $employee->id,
-                    'badge_id' => $badge->id,
+                    'badge_id' => $badge?->id,
+                    'identification_method' => $input->identificationMethod,
                     'device_id' => $device->id,
                     'work_session_id' => $session->id,
                     'event_type' => $input->type,
@@ -153,7 +156,7 @@ class AttendanceRecorder
      *
      * @return array{status: 'conflict'|'duplicate', log: AttendanceLog}
      */
-    public function recordConflict(Device $device, EmployeeBadge $badge, AttendanceInput $input, string $reason, string $message): array
+    public function recordConflict(Device $device, EmployeeBadge|Employee $who, AttendanceInput $input, string $reason, string $message): array
     {
         if ($existing = $this->existing($device, $input->eventUuid)) {
             return ['status' => 'duplicate', 'log' => $existing];
@@ -161,15 +164,15 @@ class AttendanceRecorder
         $storedPath = null;
 
         try {
-            return DB::transaction(function () use ($device, $badge, $input, $reason, $message, &$storedPath) {
-                DB::select('select pg_advisory_xact_lock(43, ?)', [$badge->employee_id]);
+            return DB::transaction(function () use ($device, $who, $input, $reason, $message, &$storedPath) {
+                DB::select('select pg_advisory_xact_lock(43, ?)', [$who instanceof EmployeeBadge ? $who->employee_id : $who->id]);
                 if ($existing = $this->existing($device, $input->eventUuid)) {
                     return ['status' => 'duplicate', 'log' => $existing];
                 }
                 /** @var Organization $organization */
                 $organization = Organization::query()->findOrFail($device->organization_id);
 
-                return $this->storeConflict($device, $badge, $input, $organization, $reason, $message, $storedPath);
+                return $this->storeConflict($device, $who, $input, $organization, $reason, $message, $storedPath);
             });
         } catch (Throwable $e) {
             if ($storedPath !== null) {
@@ -180,23 +183,26 @@ class AttendanceRecorder
     }
 
     /** @return array{status: 'conflict', log: AttendanceLog} */
-    private function storeConflict(Device $device, EmployeeBadge $badge, AttendanceInput $input, Organization $organization, string $reason, string $message, ?string &$storedPath): array
+    private function storeConflict(Device $device, EmployeeBadge|Employee $who, AttendanceInput $input, Organization $organization, string $reason, string $message, ?string &$storedPath): array
     {
+        $badge = $who instanceof EmployeeBadge ? $who : null;
+        $employeeId = $who instanceof EmployeeBadge ? $who->employee_id : $who->id;
         if (AttendanceLog::withoutGlobalScopes()->where('device_id', $device->id)->where('device_sequence', $input->deviceSequence)->exists()) {
             throw new AttendanceRefused('sequence_reused', 'Numéro de séquence déjà utilisé par ce kiosque.', status: 409);
         }
         /** @var OrganizationSettings $settings */
         $settings = OrganizationSettings::withoutGlobalScopes()->where('organization_id', $organization->id)->firstOrFail();
         $serviceDate = $input->occurredAt->setTimezone($organization->timezone)->toDateString();
-        $session = WorkSession::withoutGlobalScopes()->where('employee_id', $badge->employee_id)->whereDate('service_date', $serviceDate)->first();
-        $keepPhoto = $input->photo !== null && $input->type->needsPhoto();
+        $session = WorkSession::withoutGlobalScopes()->where('employee_id', $employeeId)->whereDate('service_date', $serviceDate)->first();
+        $keepPhoto = $input->photo !== null && ($input->type->needsPhoto() || $input->identificationMethod === 'pin');
 
         $log = new AttendanceLog;
         $log->forceFill([
             'event_uuid' => $input->eventUuid,
             'organization_id' => $organization->id,
-            'employee_id' => $badge->employee_id,
-            'badge_id' => $badge->id,
+            'employee_id' => $employeeId,
+            'badge_id' => $badge?->id,
+            'identification_method' => $input->identificationMethod,
             'device_id' => $device->id,
             'work_session_id' => $session?->id,
             'sync_batch_id' => $input->syncBatchId,
@@ -220,7 +226,7 @@ class AttendanceRecorder
         $anomaly = new AttendanceAnomaly;
         $anomaly->forceFill([
             'organization_id' => $organization->id,
-            'employee_id' => $badge->employee_id,
+            'employee_id' => $employeeId,
             'attendance_log_id' => $log->id,
             'work_session_id' => $session?->id,
             'device_id' => $device->id,
@@ -388,6 +394,15 @@ class AttendanceRecorder
     /** @param list<array{0: string, 1: string, 2: array<string, mixed>}> $anomalies */
     private function captureStatus(AttendanceInput $input, OrganizationSettings $settings, array &$anomalies): string
     {
+        // Sans badge, la photo est la seule preuve d'identité : obligatoire pour chaque pointage par code PIN.
+        if ($input->identificationMethod === 'pin') {
+            if (! $input->photo) {
+                throw new AttendanceRefused('photo_required', 'Sans badge, la photo est obligatoire. Regardez la caméra et réessayez.');
+            }
+            $anomalies[] = ['pin_punch', 'low', []];
+
+            return 'captured';
+        }
         if (! $input->type->needsPhoto() || ! $settings->photo_required) {
             return 'not_required';
         }

@@ -29,6 +29,12 @@ class EmployeeResource extends JsonResource
             'hire_date' => $this->hire_date?->toDateString(),
             'status' => $this->status->value,
             'deactivated_at' => $this->deactivated_at?->toIso8601String(),
+            // Code PIN de secours : seulement son état, jamais le code ni son empreinte.
+            'pin' => [
+                'set' => $this->pin_hash !== null,
+                'set_at' => $this->pin_set_at?->toIso8601String(),
+                'locked_until' => $this->pin_locked_until?->isFuture() ? $this->pin_locked_until->toIso8601String() : null,
+            ],
             'schedule_assignments' => ScheduleAssignmentResource::collection($this->whenLoaded('scheduleAssignments')),
         ];
     }

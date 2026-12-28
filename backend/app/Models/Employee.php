@@ -28,6 +28,10 @@ use Illuminate\Support\Carbon;
  * @property RecordStatus $status
  * @property Carbon|null $deactivated_at
  * @property string|null $photo_path
+ * @property string|null $pin_hash
+ * @property Carbon|null $pin_set_at
+ * @property int $pin_failed_attempts
+ * @property Carbon|null $pin_locked_until
  * @property-read Department|null $department
  * @property-read EmployeeBadge|null $activeBadge
  */
@@ -38,6 +42,9 @@ class Employee extends Model
 
     /** Valeur par défaut connue avant relecture en base. */
     protected $attributes = ['status' => 'active'];
+
+    /** L'empreinte du code PIN ne sort jamais de la base. */
+    protected $hidden = ['pin_hash'];
 
     protected $fillable = [
         'department_id', 'employee_number', 'first_name', 'last_name',
@@ -50,6 +57,8 @@ class Employee extends Model
             'status' => RecordStatus::class,
             'hire_date' => 'date',
             'deactivated_at' => 'datetime',
+            'pin_set_at' => 'datetime',
+            'pin_locked_until' => 'datetime',
         ];
     }
 

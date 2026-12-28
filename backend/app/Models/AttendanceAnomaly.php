@@ -47,6 +47,7 @@ class AttendanceAnomaly extends Model
         'suspicious_badge' => 'Badge suspect',
         'off_schedule' => 'Hors horaire',
         'invalid_attempts' => 'Tentatives invalides',
+        'pin_punch' => 'Pointage par code PIN',
     ];
 
     public const STATUSES = ['open' => 'À traiter', 'in_progress' => 'En cours', 'resolved' => 'Résolue', 'ignored' => 'Ignorée'];

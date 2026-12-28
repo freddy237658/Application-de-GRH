@@ -15,5 +15,6 @@ Route::middleware([AuthenticateDevice::class, 'throttle:kiosk'])->group(function
     Route::post('heartbeat', [KioskController::class, 'heartbeat']);
     Route::get('registry', [KioskController::class, 'registry']);
     Route::post('badges/resolve', [KioskController::class, 'resolveBadge']);
+    Route::post('pin/resolve', [KioskController::class, 'resolvePin']);
     Route::post('attendance', [KioskController::class, 'record']);
 });

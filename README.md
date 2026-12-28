@@ -47,8 +47,6 @@ Créer une vraie organisation (provisionnement INNOVTECH) :
 ```bash
 docker compose exec app php artisan innov:organization:create "Nom de l'organisation" admin@exemple.cm "Nom de l'admin"
 ```
-<<<<<<< HEAD
-=======
 
 ## Comptes et authentification
 
@@ -65,4 +63,3 @@ docker compose exec app php artisan innov:organization:create "Nom de l'organisa
 Règle de mot de passe : 10 caractères minimum, avec lettres et chiffres. Changer de mot de passe déconnecte les autres appareils.
 
 En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
->>>>>>> 2c46132f14e21fe3b3ae8be3792da4af3697f3b2

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { hashQr } from '../../services/kiosk/client'
 import { kioskDb, setMeta, wipeKiosk } from '../../services/kiosk/db'
 
 // Caméra simulée : jsdom n'a ni getUserMedia ni décodeur. Le QR est « vu » dès la première image.
@@ -19,7 +20,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const identity = { device: { id: 'd1', name: 'Accueil', location_label: null }, organization: { id: 'o1', name: 'INNOVTECH Démo' } }
 const registry = { generated_at: '2026-12-28T10:00:00Z', valid_until: '2099-01-01T00:00:00Z', badges: [{ hash: 'h1', badge_number: 'B000001', expires_at: null, employee: { id: 'e1', name: 'Martin Kamga', employee_number: 'EMP-1', job_title: null, department: null } }], refused: [] }
 
-beforeEach(async () => { await wipeKiosk(); camera.qr = null })
+beforeEach(async () => { await wipeKiosk(); await kioskDb.outbox.clear(); await kioskDb.meta.clear(); camera.qr = null })
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Kiosque', () => {
@@ -120,4 +121,26 @@ describe('Kiosque', () => {
     expect(sent[0].get('selection_mode')).toBe('manual')
     expect(sent[0].get('photo')).toBeNull()
   })
+
+  it('pointe sans réseau avec le registre local et garde le pointage en file', async () => {
+    const qr = 'IPB1.' + 'd'.repeat(32)
+    await setMeta('token', 't'.repeat(64))
+    await setMeta('identity', identity)
+    await setMeta('registry_valid_until', '2099-01-01T00:00:00Z')
+    await kioskDb.registry.put({ ...registry.badges[0], hash: await hashQr(qr) })
+    // Réseau coupé : toutes les requêtes échouent.
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    render(<KioskHomePage />)
+    expect(await screen.findByText('Présentez votre badge')).toBeInTheDocument()
+
+    camera.qr = qr
+    expect(await screen.findByText(/Sans réseau/)).toBeInTheDocument()
+    expect(screen.getByText('Martin Kamga')).toBeInTheDocument()
+    expect(await screen.findByText(/arrivée enregistrée à .* sur la tablette/, {}, { timeout: 9000 })).toBeInTheDocument()
+    expect(screen.getByText('Envoi automatique dès le retour du réseau.')).toBeInTheDocument()
+    expect(await screen.findByText('1 pointage(s) en attente d’envoi')).toBeInTheDocument()
+    const [queued] = await kioskDb.outbox.toArray()
+    expect(queued).toMatchObject({ type: 'arrival', wasOffline: true, selectionMode: 'auto' })
+    expect(queued.photo).not.toBeNull()
+  }, 15000)
 })

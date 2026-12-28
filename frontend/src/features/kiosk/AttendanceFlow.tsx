@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Camera, CheckCircle2, Coffee, Loader2, LogIn, LogOut, RotateCcw, ScanLine, XCircle } from 'lucide-react'
+import { Camera, CheckCircle2, CloudOff, Coffee, Loader2, LogIn, LogOut, RotateCcw, ScanLine, XCircle } from 'lucide-react'
 import { ApiError } from '../../services/api/client'
 import { beep, capturePhoto, closeCamera, openCamera, scanFrame } from '../../services/kiosk/camera'
-import { recordAttendance, resolveBadge, type EventType, type GpsFix, type ResolvedBadge } from '../../services/kiosk/client'
+import { resolveBadge, sendQueued, type EventType, type GpsFix, type ResolvedBadge } from '../../services/kiosk/client'
+import { deferToQueue, enqueue, isNetworkError, OfflineRefusal, QueueFull, recordLocalPresence, resolveOffline, settle } from '../../services/kiosk/offline'
 
 const SCAN_EVERY_MS = 250
 const AUTO_CONFIRM_SECONDS = 3
@@ -18,6 +19,14 @@ const actions: Record<EventType, { label: string; icon: typeof LogIn; tone: stri
   departure: { label: 'Départ', icon: LogOut, tone: 'bg-rose-500 hover:bg-rose-400 text-rose-950' },
 }
 
+/** Confirmation locale (hors ligne), accordée au genre de l'action. */
+const savedText: Record<EventType, string> = {
+  arrival: 'arrivée enregistrée',
+  break_start: 'début de pause enregistré',
+  break_end: 'retour de pause enregistré',
+  departure: 'départ enregistré',
+}
+
 const stateText: Record<ResolvedBadge['presence']['state'], string> = {
   absent: 'Pas encore arrivé aujourd’hui',
   working: 'Au travail',
@@ -28,19 +37,19 @@ const stateText: Record<ResolvedBadge['presence']['state'], string> = {
 type Step =
   | { kind: 'scan' }
   | { kind: 'checking' }
-  | { kind: 'choose'; qr: string; resolved: ResolvedBadge }
-  | { kind: 'photo'; qr: string; resolved: ResolvedBadge; type: EventType; mode: 'auto' | 'manual'; count: number }
+  | { kind: 'choose'; qr: string; resolved: ResolvedBadge; offline: boolean }
+  | { kind: 'photo'; qr: string; resolved: ResolvedBadge; offline: boolean; type: EventType; mode: 'auto' | 'manual'; count: number }
   | { kind: 'sending'; resolved: ResolvedBadge; type: EventType }
-  | { kind: 'done'; message: string; type: EventType; photoMissing: boolean }
+  | { kind: 'done'; message: string; type: EventType; photoMissing: boolean; queued: boolean }
   | { kind: 'error'; message: string }
 
-export type FlowSettings = { photoRequired: boolean; soundEnabled: boolean; gpsEnabled: boolean; timezone: string }
+export type FlowSettings = { photoRequired: boolean; soundEnabled: boolean; gpsEnabled: boolean; timezone: string; queueLimit: number }
 
 /**
  * Parcours de pointage (cahier §4.3) : lecture du QR, action proposée ou choisie,
  * photo en direct pour l'arrivée et le départ, puis confirmation.
  */
-export function AttendanceFlow({ settings, onUnauthorized, onNetwork }: { settings: FlowSettings; onUnauthorized: () => void; onNetwork: (online: boolean) => void }) {
+export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueChanged }: { settings: FlowSettings; onUnauthorized: () => void; onNetwork: (online: boolean) => void; onQueueChanged: () => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | null>(null)
   const lastBadge = useRef<{ qr: string; at: number } | null>(null)
@@ -79,11 +88,29 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork }: { settin
 
   const fail = useCallback((err: unknown) => {
     if (err instanceof ApiError && err.status === 401) { onUnauthorized(); return }
-    const network = !(err instanceof ApiError)
-    if (network) onNetwork(false)
     if (settings.soundEnabled) beep(false)
-    setStep({ kind: 'error', message: network ? 'Connexion perdue : pointage non enregistré. Réessayez dans un instant.' : (err as ApiError).message })
-  }, [onNetwork, onUnauthorized, settings.soundEnabled])
+    const message = err instanceof ApiError || err instanceof OfflineRefusal || err instanceof QueueFull
+      ? err.message
+      : 'Erreur inattendue : pointage non enregistré. Réessayez.'
+    setStep({ kind: 'error', message })
+  }, [onUnauthorized, settings.soundEnabled])
+
+  /** En ligne : le serveur vérifie le badge. Sans réseau : registre local valide uniquement (§7.2). */
+  const check = useCallback(async (qr: string) => {
+    if (navigator.onLine) {
+      try {
+        const resolved = await resolveBadge(qr)
+        onNetwork(true)
+        return { resolved, offline: false }
+      } catch (err) {
+        if (!isNetworkError(err)) throw err
+        onNetwork(false)
+      }
+    } else {
+      onNetwork(false)
+    }
+    return { resolved: await resolveOffline(qr, new Date(), settings.timezone), offline: true }
+  }, [onNetwork, settings.timezone])
 
   // 1. Lecture du QR.
   useEffect(() => {
@@ -97,30 +124,64 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork }: { settin
       lastBadge.current = { qr, at: Date.now() }
       clearInterval(id)
       setStep({ kind: 'checking' })
-      resolveBadge(qr)
-        .then((resolved) => { onNetwork(true); setStep({ kind: 'choose', qr, resolved }) })
+      check(qr)
+        .then(({ resolved, offline }) => setStep({ kind: 'choose', qr, resolved, offline }))
         .catch(fail)
     }, SCAN_EVERY_MS)
     return () => clearInterval(id)
-  }, [step.kind, cameraError, fail, onNetwork])
+  }, [step.kind, cameraError, fail, check])
 
-  const send = useCallback(async (qr: string, resolved: ResolvedBadge, type: EventType, mode: 'auto' | 'manual', photo: Blob | null) => {
+  /**
+   * Le pointage est d'abord écrit sur la tablette (§7.1), puis envoyé tout de suite si le réseau répond.
+   * Coupure pendant l'envoi : il reste en file et part avec la prochaine synchronisation.
+   */
+  const send = useCallback(async (qr: string, resolved: ResolvedBadge, type: EventType, mode: 'auto' | 'manual', photo: Blob | null, offline: boolean) => {
     setStep({ kind: 'sending', resolved, type })
+    let entry
     try {
-      const result = await recordAttendance({ qr, type, selectionMode: mode, photo, gps: settings.gpsEnabled ? gps.current : null })
-      onNetwork(true)
-      if (settings.soundEnabled) beep(true)
-      lastBadge.current = { qr, at: Date.now() }
-      setStep({ kind: 'done', message: result.message, type, photoMissing: result.event.capture_status === 'missing' })
+      entry = await enqueue({ qr, type, selectionMode: mode, photo, gps: settings.gpsEnabled ? gps.current : null, employeeName: resolved.employee.name, offline, limit: settings.queueLimit })
     } catch (err) {
       fail(err)
+      return
     }
-  }, [fail, onNetwork, settings.gpsEnabled, settings.soundEnabled])
+    const local = async () => {
+      await recordLocalPresence(resolved.employee.id, type, entry.occurredAt, settings.timezone)
+      onQueueChanged()
+      if (settings.soundEnabled) beep(true)
+      lastBadge.current = { qr, at: Date.now() }
+      const at = new Date(entry.occurredAt).toLocaleTimeString('fr-FR', { timeZone: settings.timezone, hour: '2-digit', minute: '2-digit' })
+      setStep({ kind: 'done', message: `${resolved.employee.first_name}, ${savedText[type]} à ${at} sur la tablette.`, type, photoMissing: false, queued: true })
+    }
+    if (offline) { await local(); return }
 
-  const choose = useCallback((qr: string, resolved: ResolvedBadge, type: EventType, mode: 'auto' | 'manual') => {
+    try {
+      const result = await sendQueued(entry)
+      await settle(entry.uuid)
+      await recordLocalPresence(resolved.employee.id, type, entry.occurredAt, settings.timezone)
+      onNetwork(true)
+      onQueueChanged()
+      if (settings.soundEnabled) beep(true)
+      lastBadge.current = { qr, at: Date.now() }
+      setStep({ kind: 'done', message: result.message, type, photoMissing: result.event.capture_status === 'missing', queued: false })
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) { onUnauthorized(); return }
+      if (isNetworkError(err)) {
+        await deferToQueue(entry.uuid)
+        onNetwork(false)
+        await local()
+        return
+      }
+      // Refus en ligne (règle du cahier) : rien n'est enregistré, l'événement quitte la file.
+      await settle(entry.uuid)
+      onQueueChanged()
+      fail(err)
+    }
+  }, [fail, onNetwork, onQueueChanged, onUnauthorized, settings.gpsEnabled, settings.queueLimit, settings.soundEnabled, settings.timezone])
+
+  const choose = useCallback((qr: string, resolved: ResolvedBadge, offline: boolean, type: EventType, mode: 'auto' | 'manual') => {
     const needsPhoto = settings.photoRequired && (type === 'arrival' || type === 'departure')
-    if (needsPhoto) setStep({ kind: 'photo', qr, resolved, type, mode, count: PHOTO_COUNTDOWN_SECONDS })
-    else void send(qr, resolved, type, mode, null)
+    if (needsPhoto) setStep({ kind: 'photo', qr, resolved, offline, type, mode, count: PHOTO_COUNTDOWN_SECONDS })
+    else void send(qr, resolved, type, mode, null, offline)
   }, [send, settings.photoRequired])
 
   // 2. Action proposée : confirmée seule après quelques secondes si elle est évidente.
@@ -138,7 +199,7 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork }: { settin
     let left = AUTO_CONFIRM_SECONDS
     const tick = () => {
       setCountdown(left)
-      if (left === 0) { setCountdown(null); choose(step.qr, step.resolved, proposed, 'auto'); return true }
+      if (left === 0) { setCountdown(null); choose(step.qr, step.resolved, step.offline, proposed, 'auto'); return true }
       left -= 1
       return false
     }
@@ -154,7 +215,7 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork }: { settin
       if (step.count > 0) { setStep({ ...step, count: step.count - 1 }); return }
       const v = video.current
       const photo = v ? await capturePhoto(v) : null
-      void send(step.qr, step.resolved, step.type, step.mode, photo)
+      void send(step.qr, step.resolved, step.type, step.mode, photo, step.offline)
     }, 1000)
     return () => clearTimeout(t)
   }, [step, send])
@@ -208,6 +269,7 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork }: { settin
             <p className="mt-1 text-lg text-blue-100">{[step.resolved.employee.job_title, step.resolved.employee.employee_number].filter(Boolean).join(' · ')}</p>
             {step.kind === 'choose' && (
               <>
+                {step.offline && <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-400/20 px-3 py-1 text-sm text-amber-100"><CloudOff className="size-4" aria-hidden /> Sans réseau : état connu de la tablette</p>}
                 <p className="mt-4 text-blue-100">
                   {stateText[step.resolved.presence.state]}
                   {step.resolved.presence.state !== 'absent' && step.resolved.presence.opened_at && ` · arrivé à ${time(step.resolved.presence.opened_at)}`}
@@ -224,7 +286,7 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork }: { settin
                         const proposed = type === step.resolved.presence.proposed
                         return (
                           <button key={type} type="button"
-                            onClick={() => choose(step.qr, step.resolved, type, proposed ? 'auto' : 'manual')}
+                            onClick={() => choose(step.qr, step.resolved, step.offline, type, proposed ? 'auto' : 'manual')}
                             className={`flex items-center justify-center gap-3 rounded-xl px-6 font-semibold ${proposed || !step.resolved.presence.proposed ? `py-5 text-2xl ${tone}` : 'border border-white/30 py-3 text-lg text-white hover:bg-white/10'}`}>
                             <Icon className="size-7" aria-hidden /> {label}
                             {proposed && countdown !== null && <span className="ml-2 rounded-full bg-black/15 px-3 py-0.5 text-lg tabular-nums">{countdown}</span>}
@@ -245,6 +307,7 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork }: { settin
           <>
             <CheckCircle2 className="mb-4 size-20 text-emerald-400" aria-hidden />
             <p className="text-3xl font-semibold">{step.message}</p>
+            {step.queued && <p className="mt-3 flex items-center gap-2 text-amber-100"><CloudOff className="size-5" aria-hidden /> Envoi automatique dès le retour du réseau.</p>}
             {step.photoMissing && <p className="mt-3 text-amber-200">Photo non prise : les RH en sont informés.</p>}
           </>
         )}

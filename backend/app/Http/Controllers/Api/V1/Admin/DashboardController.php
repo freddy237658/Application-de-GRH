@@ -30,7 +30,7 @@ class DashboardController extends Controller
         $devices = Device::query()->where('status', DeviceStatus::Active)->orderBy('name')->get();
 
         $recent = AttendanceLog::query()->with('employee:id,organization_id,public_id,first_name,last_name')
-            ->orderByDesc('occurred_at')->orderByDesc('id')->limit(8)->get();
+            ->where('processing_status', 'accepted')->orderByDesc('occurred_at')->orderByDesc('id')->limit(8)->get();
 
         return response()->json([
             'date' => $today,

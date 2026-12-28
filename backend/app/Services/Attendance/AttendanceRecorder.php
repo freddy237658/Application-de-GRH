@@ -70,11 +70,22 @@ class AttendanceRecorder
                 $settings = OrganizationSettings::withoutGlobalScopes()->where('organization_id', $organization->id)->firstOrFail();
 
                 $anomalies = [];
-                $session = $this->applyTransition($employee, $input, $organization, $settings, $anomalies);
+                try {
+                    // Point de sauvegarde : un refus hors ligne annule la transition, puis l'événement est conservé en conflit.
+                    [$session, $captureStatus] = DB::transaction(function () use ($employee, $input, $organization, $settings, &$anomalies) {
+                        $session = $this->applyTransition($employee, $input, $organization, $settings, $anomalies);
 
-                $captureStatus = $this->captureStatus($input, $settings, $anomalies);
+                        return [$session, $this->captureStatus($input, $settings, $anomalies)];
+                    });
+                } catch (AttendanceRefused $refused) {
+                    if (! $input->wasOffline) {
+                        throw $refused;
+                    }
 
-                $skew = $input->wasOffline ? null : (int) round($input->occurredAt->diffInSeconds(now(), false)) * -1;
+                    return $this->storeConflict($device, $badge, $input, $organization, $refused->reason, $refused->getMessage(), $storedPath);
+                }
+
+                $skew = $this->skew($input);
                 if ($skew !== null && abs($skew) > $settings->clock_skew_threshold_seconds) {
                     $anomalies[] = ['suspicious_clock', 'medium', ['skew_seconds' => $skew]];
                 }
@@ -94,6 +105,7 @@ class AttendanceRecorder
                     'occurred_at' => $input->occurredAt,
                     'received_at' => now(),
                     'device_sequence' => $input->deviceSequence,
+                    'sync_batch_id' => $input->syncBatchId,
                     'was_offline' => $input->wasOffline,
                     'registry_stale' => $input->registryStale,
                     'clock_skew_seconds' => $skew,
@@ -133,6 +145,97 @@ class AttendanceRecorder
             }
             throw $e;
         }
+    }
+
+    /**
+     * Pointage hors ligne refusé par les règles serveur (badge révoqué entre-temps, double arrivée…) :
+     * l'événement n'est jamais perdu. Il est conservé en « conflit », hors calculs, et signalé aux RH (cahier §7.3).
+     *
+     * @return array{status: 'conflict'|'duplicate', log: AttendanceLog}
+     */
+    public function recordConflict(Device $device, EmployeeBadge $badge, AttendanceInput $input, string $reason, string $message): array
+    {
+        if ($existing = $this->existing($device, $input->eventUuid)) {
+            return ['status' => 'duplicate', 'log' => $existing];
+        }
+        $storedPath = null;
+
+        try {
+            return DB::transaction(function () use ($device, $badge, $input, $reason, $message, &$storedPath) {
+                DB::select('select pg_advisory_xact_lock(43, ?)', [$badge->employee_id]);
+                if ($existing = $this->existing($device, $input->eventUuid)) {
+                    return ['status' => 'duplicate', 'log' => $existing];
+                }
+                /** @var Organization $organization */
+                $organization = Organization::query()->findOrFail($device->organization_id);
+
+                return $this->storeConflict($device, $badge, $input, $organization, $reason, $message, $storedPath);
+            });
+        } catch (Throwable $e) {
+            if ($storedPath !== null) {
+                Storage::disk('local')->delete($storedPath);
+            }
+            throw $e;
+        }
+    }
+
+    /** @return array{status: 'conflict', log: AttendanceLog} */
+    private function storeConflict(Device $device, EmployeeBadge $badge, AttendanceInput $input, Organization $organization, string $reason, string $message, ?string &$storedPath): array
+    {
+        if (AttendanceLog::withoutGlobalScopes()->where('device_id', $device->id)->where('device_sequence', $input->deviceSequence)->exists()) {
+            throw new AttendanceRefused('sequence_reused', 'Numéro de séquence déjà utilisé par ce kiosque.', status: 409);
+        }
+        /** @var OrganizationSettings $settings */
+        $settings = OrganizationSettings::withoutGlobalScopes()->where('organization_id', $organization->id)->firstOrFail();
+        $serviceDate = $input->occurredAt->setTimezone($organization->timezone)->toDateString();
+        $session = WorkSession::withoutGlobalScopes()->where('employee_id', $badge->employee_id)->whereDate('service_date', $serviceDate)->first();
+        $keepPhoto = $input->photo !== null && $input->type->needsPhoto();
+
+        $log = new AttendanceLog;
+        $log->forceFill([
+            'event_uuid' => $input->eventUuid,
+            'organization_id' => $organization->id,
+            'employee_id' => $badge->employee_id,
+            'badge_id' => $badge->id,
+            'device_id' => $device->id,
+            'work_session_id' => $session?->id,
+            'sync_batch_id' => $input->syncBatchId,
+            'event_type' => $input->type,
+            'selection_mode' => $input->selectionMode,
+            'occurred_at' => $input->occurredAt,
+            'received_at' => now(),
+            'device_sequence' => $input->deviceSequence,
+            'was_offline' => true,
+            'registry_stale' => $input->registryStale,
+            'clock_skew_seconds' => $this->skew($input),
+            'capture_status' => $keepPhoto ? 'captured' : ($input->type->needsPhoto() && $settings->photo_required ? 'missing' : 'not_required'),
+            'processing_status' => 'conflict',
+            'rejection_reason' => substr($reason, 0, 40),
+        ])->save();
+
+        if ($keepPhoto) {
+            $storedPath = $this->storePhoto($log, $input, $settings);
+        }
+
+        $anomaly = new AttendanceAnomaly;
+        $anomaly->forceFill([
+            'organization_id' => $organization->id,
+            'employee_id' => $badge->employee_id,
+            'attendance_log_id' => $log->id,
+            'work_session_id' => $session?->id,
+            'device_id' => $device->id,
+            'anomaly_type' => 'sync_conflict',
+            'severity' => 'high',
+            'details' => ['reason' => $reason, 'message' => $message, 'event_type' => $input->type->value, 'occurred_at' => $input->occurredAt->toIso8601String()],
+        ])->save();
+
+        return ['status' => 'conflict', 'log' => $log->setRelation('workSession', $session)];
+    }
+
+    /** Écart d'horloge : mesuré à la réception en ligne, déclaré par la tablette (dernier contact serveur) hors ligne. */
+    private function skew(AttendanceInput $input): ?int
+    {
+        return $input->wasOffline ? $input->clockOffsetSeconds : (int) round($input->occurredAt->diffInSeconds(now(), false)) * -1;
     }
 
     /** État de présence actuel et actions proposées au kiosque. */

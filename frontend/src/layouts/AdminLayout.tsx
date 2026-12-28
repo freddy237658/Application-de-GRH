@@ -14,6 +14,7 @@ const nav: [string, string][] = [
   ['/admin/schedules', 'Horaires'],
   ['/admin/badges', 'Badges QR'],
   ['/admin/devices', 'Kiosques'],
+  ['/admin/synchronisations', 'Synchronisations'],
   ['/admin/users', 'Utilisateurs'],
   ['/admin/settings', 'Paramètres'],
 ]

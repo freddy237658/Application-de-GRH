@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Actions\Attendance\AdjustAttendanceAction;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceAnomaly;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Support\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /** File des anomalies (cahier §6 et module 10) : à traiter, en cours, résolue, ignorée. */
@@ -21,7 +23,7 @@ class AnomalyController extends Controller
     {
         $tz = $this->current->get()->timezone ?? 'Africa/Douala';
         $query = AttendanceAnomaly::query()
-            ->with(['employee:id,organization_id,public_id,first_name,last_name,employee_number', 'workSession:id,organization_id,public_id,service_date', 'device:id,organization_id,name', 'resolver:id,name'])
+            ->with(['employee:id,organization_id,public_id,first_name,last_name,employee_number', 'workSession:id,organization_id,public_id,service_date', 'device:id,organization_id,name', 'resolver:id,name', 'log'])
             ->orderByDesc('created_at')->orderByDesc('id');
 
         $status = (string) $request->query('status', 'to_process');
@@ -78,7 +80,34 @@ class AnomalyController extends Controller
 
         $this->audit->log('anomaly.'.$data['status'], $anomaly, before: $before, after: ['status' => $data['status'], 'note' => $anomaly->resolution_note]);
 
-        return response()->json(['data' => $this->present($anomaly->load(['employee', 'workSession', 'device', 'resolver']))]);
+        return response()->json(['data' => $this->present($anomaly->load(['employee', 'workSession', 'device', 'resolver', 'log']))]);
+    }
+
+    /**
+     * Valider un pointage hors ligne en conflit : il entre dans la journée comme ajout RH tracé
+     * (l'événement brut reste en conflit, la décision et son auteur sont conservés), puis l'anomalie est résolue.
+     */
+    public function acceptEvent(Request $request, AttendanceAnomaly $anomaly, AdjustAttendanceAction $adjust): JsonResponse
+    {
+        $data = $request->validate(['note' => ['required', 'string', 'min:3', 'max:1000']], ['note.required' => 'Expliquez la décision dans une note.']);
+        $log = $anomaly->log;
+        if ($anomaly->anomaly_type !== 'sync_conflict' || $log === null || $log->processing_status !== 'conflict') {
+            return response()->json(['message' => 'Seul un pointage hors ligne en conflit peut être validé.', 'code' => 'not_a_conflict'], 422);
+        }
+        if (! in_array($anomaly->status, ['open', 'in_progress'], true)) {
+            return response()->json(['message' => 'Ce conflit a déjà été traité.', 'code' => 'already_closed'], 422);
+        }
+        /** @var User $user */
+        $user = $request->user();
+        $note = trim($data['note']);
+
+        DB::transaction(function () use ($anomaly, $log, $adjust, $user, $note) {
+            $adjust->execute($user, $log->employee, $log->event_type, CarbonImmutable::instance($log->occurred_at), 'Pointage hors ligne validé : '.$note);
+            $anomaly->forceFill(['status' => 'resolved', 'resolved_by' => $user->id, 'resolved_at' => now(), 'resolution_note' => $note])->save();
+            $this->audit->log('anomaly.conflict_accepted', $anomaly, after: ['event' => $log->event_uuid, 'note' => $note]);
+        });
+
+        return response()->json(['data' => $this->present($anomaly->fresh(['employee', 'workSession', 'device', 'resolver', 'log']) ?? $anomaly)]);
     }
 
     /** @return array<string, mixed> */
@@ -96,6 +125,16 @@ class AnomalyController extends Controller
             'employee' => $a->employee ? ['id' => $a->employee->public_id, 'name' => $a->employee->fullName(), 'employee_number' => $a->employee->employee_number] : null,
             'session' => $a->workSession ? ['id' => $a->workSession->public_id, 'service_date' => $a->workSession->service_date->toDateString()] : null,
             'device' => $a->device?->name,
+            // Conflit hors ligne : l'événement conservé, à valider ou à écarter.
+            'event' => $a->log ? [
+                'id' => $a->log->event_uuid,
+                'type' => $a->log->event_type->value,
+                'type_label' => $a->log->event_type->label(),
+                'occurred_at' => $a->log->occurred_at->toIso8601String(),
+                'received_at' => $a->log->received_at->toIso8601String(),
+                'was_offline' => $a->log->was_offline,
+                'processing_status' => $a->log->processing_status,
+            ] : null,
             'resolution' => $a->resolved_at ? ['by' => $a->resolver?->name, 'at' => $a->resolved_at->toIso8601String(), 'note' => $a->resolution_note] : null,
         ];
     }

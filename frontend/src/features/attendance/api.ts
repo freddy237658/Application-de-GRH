@@ -33,6 +33,9 @@ export type AttendanceEntry = {
   late_minutes: number | null
   early_leave_minutes: number | null
   gps: { lat: number; lng: number; accuracy_m: number | null } | null
+  was_offline?: boolean
+  received_at?: string
+  processing_status?: 'accepted' | 'duplicate' | 'conflict' | 'rejected'
 }
 
 /** Présence en direct, rafraîchie toutes les 30 secondes. */
@@ -66,6 +69,7 @@ export type Anomaly = {
   id: string; type: string; type_label: string; severity: 'low' | 'medium' | 'high'; status: 'open' | 'in_progress' | 'resolved' | 'ignored'; status_label: string
   details: Record<string, unknown> | null; created_at: string; employee: EmployeeRef | null; session: { id: string; service_date: string } | null; device: string | null
   resolution: { by: string | null; at: string; note: string | null } | null
+  event?: { id: string; type: string; type_label: string; occurred_at: string; received_at: string; was_offline: boolean; processing_status: string } | null
 }
 export type SessionSummary = {
   id: string; service_date: string; state: 'working' | 'on_break' | 'closed'; state_label: string
@@ -74,7 +78,7 @@ export type SessionSummary = {
 }
 export type TimelineEvent = {
   type: 'arrival' | 'break_start' | 'break_end' | 'departure'; type_label: string; time: string; source: 'kiosk' | 'adjustment'
-  event: string | null; device_time: string | null; received_at: string | null; capture_status: string | null; has_photo: boolean
+  event: string | null; device_time: string | null; received_at: string | null; capture_status: string | null; has_photo: boolean; was_offline?: boolean
   original_time: string | null; adjustment: { id: string; reason: string; author: string; at: string } | null
 }
 export type SessionDetail = SessionSummary & { employee: EmployeeRef; timeline: TimelineEvent[]; anomalies: Anomaly[]; justifications: Justification[] }
@@ -132,3 +136,15 @@ export const useReviewJustification = () => useAttendanceMutation((i: { id: stri
   post<{ data: Justification }>(`/admin/justifications/${i.id}/review`, { decision: i.decision, note: i.note }))
 export const useCreateAdjustment = () => useAttendanceMutation((i: { employee: string; event_type: TimelineEvent['type']; corrected_time: string; reason: string; service_date?: string; source_event?: string | null }) =>
   post<{ data: { id: string; session: string } }>('/admin/attendance-adjustments', i))
+
+export type SyncBatch = {
+  id: string; device: string | null; received_at: string; updated_at: string; events: number; accepted: number; duplicates: number; conflicts: number; rejected: number
+  status: 'processing' | 'processed' | 'partial' | 'failed'; status_label: string; errors: Record<string, number> | null
+}
+export type SyncDevice = { id: string; name: string; status: string; last_seen_at: string | null; online: boolean; queue_size: number | null; clock_skew_seconds: number | null; last_sync_at: string | null; offline_events_7d: number }
+
+export function useSyncBatches(page: number) {
+  return useQuery({ queryKey: ['attendance', 'sync', page], queryFn: () => api<Paginated<SyncBatch> & { devices: SyncDevice[] }>(`/admin/sync-batches${toQuery({ page })}`), refetchInterval: 60_000 })
+}
+export const useAcceptConflict = () => useAttendanceMutation((i: { id: string; note: string }) =>
+  post<{ data: Anomaly }>(`/admin/anomalies/${i.id}/accept-event`, { note: i.note }))

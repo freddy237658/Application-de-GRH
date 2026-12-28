@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\Admin\JustificationController;
 use App\Http\Controllers\Api\V1\Admin\OrganizationController;
 use App\Http\Controllers\Api\V1\Admin\SessionController as WorkSessionController;
 use App\Http\Controllers\Api\V1\Admin\SettingsController;
+use App\Http\Controllers\Api\V1\Admin\SyncBatchController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
 use App\Http\Controllers\Api\V1\Admin\WorkScheduleController;
 use App\Http\Controllers\Api\V1\Auth\EmailVerificationController;
@@ -104,6 +105,8 @@ Route::prefix('v1')->group(function () {
         Route::get('employees/{employee}/attendance', [WorkSessionController::class, 'employeeHistory']);
         Route::get('anomalies', [AnomalyController::class, 'index']);
         Route::patch('anomalies/{anomaly}', [AnomalyController::class, 'update']);
+        Route::post('anomalies/{anomaly}/accept-event', [AnomalyController::class, 'acceptEvent']);
+        Route::get('sync-batches', [SyncBatchController::class, 'index']);
         Route::get('justifications', [JustificationController::class, 'index']);
         Route::post('justifications/{justification}/review', [JustificationController::class, 'review']);
         Route::get('attendance-adjustments', [AdjustmentController::class, 'index']);

@@ -25,6 +25,7 @@ import { AttendanceLogPage } from '../features/attendance/AttendanceLogPage'
 import { PunctualityPage } from '../features/attendance/PunctualityPage'
 import { AnomaliesPage } from '../features/attendance/AnomaliesPage'
 import { JustificationsPage } from '../features/attendance/JustificationsPage'
+import { SyncPage } from '../features/attendance/SyncPage'
 import { platformPath } from '../features/platform/paths'
 import { PlatformLoginPage } from '../features/platform/PlatformLoginPage'
 import { PlatformLayout } from '../features/platform/PlatformLayout'
@@ -56,6 +57,7 @@ export const router = createBrowserRouter([
       { path: 'punctuality', element: <PunctualityPage /> },
       { path: 'anomalies', element: <AnomaliesPage /> },
       { path: 'justifications', element: <JustificationsPage /> },
+      { path: 'synchronisations', element: <SyncPage /> },
       { path: 'employees', element: <EmployeesPage /> },
       { path: 'employees/:id', element: <EmployeeDetailPage /> },
       { path: 'departments', element: <DepartmentsPage /> },

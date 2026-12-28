@@ -41,6 +41,7 @@ export function SessionDialog({ id, onClose }: { id: string; onClose: () => void
                     <div>
                       <p className="font-medium text-slate-900">
                         <span className="tabular-nums">{formatTime(e.time)}</span> · {e.type_label}
+                        {e.was_offline && <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800">hors ligne{e.received_at ? ` · reçu à ${formatTime(e.received_at)}` : ''}</span>}
                         {e.source === 'adjustment' && <span className="ml-2 rounded bg-violet-50 px-1.5 py-0.5 text-xs text-violet-800">ajouté par les RH</span>}
                         {e.original_time && <span className="ml-2 rounded bg-violet-50 px-1.5 py-0.5 text-xs text-violet-800">corrigé · kiosque : {formatTime(e.original_time)}</span>}
                       </p>

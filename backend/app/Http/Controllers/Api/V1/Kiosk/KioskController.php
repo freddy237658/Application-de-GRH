@@ -7,7 +7,9 @@ use App\Enums\AttendanceEventType;
 use App\Enums\BadgeStatus;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AttendanceLog;
 use App\Models\Device;
+use App\Models\DeviceSyncBatch;
 use App\Models\EmployeeBadge;
 use App\Models\OrganizationSettings;
 use App\Services\Attendance\AttendanceInput;
@@ -15,6 +17,7 @@ use App\Services\Attendance\AttendanceRecorder;
 use App\Services\Badge\BadgeTokenService;
 use App\Support\CurrentOrganization;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -84,6 +87,8 @@ class KioskController extends Controller
                 'clock_skew_threshold_seconds' => $settings->clock_skew_threshold_seconds,
             ],
             'server_time' => now()->toIso8601String(),
+            // Après un réenrôlement, la tablette reprend sa numérotation après le dernier pointage reçu.
+            'last_sequence' => (int) AttendanceLog::withoutGlobalScopes()->where('device_id', $this->device($request)->id)->max('device_sequence'),
         ]);
     }
 
@@ -142,6 +147,16 @@ class KioskController extends Controller
             ->where('b.updated_at', '>', now()->subDays(180))
             ->get(['b.token_hash', 'b.status', 'b.expires_at', 'e.status as employee_status']);
 
+        // État de présence connu au moment de la synchronisation, pour proposer la bonne action hors ligne.
+        $presence = DB::table('work_sessions as s')
+            ->join('employees as e', fn ($j) => $j->on('e.id', '=', 's.employee_id')->on('e.organization_id', '=', 's.organization_id'))
+            ->where('s.organization_id', $organizationId)
+            ->where(fn ($q) => $q->where('s.state', '<>', 'closed')->orWhere('s.service_date', '>=', now()->subDay()->toDateString()))
+            ->where('s.service_date', '>=', now()->subDays(2)->toDateString())
+            ->orderBy('s.service_date')
+            ->get(['e.public_id as employee_id', 's.state', 's.service_date', 's.opened_at', 's.closed_at'])
+            ->keyBy('employee_id');
+
         return response()->json([
             'generated_at' => now()->toIso8601String(),
             'valid_until' => now()->addHours($ttl)->toIso8601String(),
@@ -160,6 +175,13 @@ class KioskController extends Controller
             'refused' => $refused->map(fn (object $b): array => [
                 'hash' => $b->token_hash,
                 'reason' => $this->refusalCode($b->status, $b->expires_at, $b->employee_status),
+            ])->values(),
+            'presence' => $presence->map(fn (object $p): array => [
+                'employee_id' => $p->employee_id,
+                'state' => $p->state,
+                'service_date' => $p->service_date,
+                'opened_at' => $p->opened_at ? Carbon::parse($p->opened_at)->toIso8601String() : null,
+                'closed_at' => $p->closed_at ? Carbon::parse($p->closed_at)->toIso8601String() : null,
             ])->values(),
         ]);
     }
@@ -202,17 +224,27 @@ class KioskController extends Controller
             'gps_captured_at' => ['nullable', 'date'],
             // JPEG compressé par la tablette (cible 640×480, 30 à 50 Ko).
             'photo' => ['nullable', 'file', 'mimetypes:image/jpeg', 'max:400', 'dimensions:max_width=1920,max_height=1920'],
+            // Mode hors ligne (§7) : événement mis en file sur la tablette, envoyé plus tard dans un lot.
+            'was_offline' => ['sometimes', 'boolean'],
+            'registry_stale' => ['sometimes', 'boolean'],
+            'clock_offset_seconds' => ['nullable', 'integer', 'between:-604800,604800'],
+            'batch_uuid' => ['nullable', 'uuid'],
         ], [
             'occurred_at.before' => 'L\'heure de la tablette est en avance. Vérifiez sa date et son heure.',
             'photo.max' => 'Photo trop lourde (400 Ko au maximum).',
         ]);
 
-        $badge = $this->usableBadge($request, $tokens, $data['qr']);
-        if ($badge instanceof JsonResponse) {
-            return $badge;
+        $device = $this->device($request);
+        $offline = (bool) ($data['was_offline'] ?? false);
+        $batch = null;
+        if (isset($data['batch_uuid'])) {
+            $batch = DeviceSyncBatch::open($device, strtolower($data['batch_uuid']));
+            if ($batch->device_id !== $device->id) {
+                return response()->json(['message' => 'Lot de synchronisation inconnu.', 'code' => 'batch_conflict'], 409);
+            }
         }
 
-        $result = $recorder->record($this->device($request), $badge, new AttendanceInput(
+        $input = new AttendanceInput(
             eventUuid: strtolower($data['event_uuid']),
             type: AttendanceEventType::from($data['event_type']),
             selectionMode: $data['selection_mode'],
@@ -223,9 +255,42 @@ class KioskController extends Controller
             gpsAccuracy: isset($data['gps_accuracy_m']) ? (float) $data['gps_accuracy_m'] : null,
             gpsCapturedAt: isset($data['gps_captured_at']) ? CarbonImmutable::parse($data['gps_captured_at']) : null,
             photo: $request->file('photo'),
-        ));
+            wasOffline: $offline,
+            registryStale: (bool) ($data['registry_stale'] ?? false),
+            clockOffsetSeconds: isset($data['clock_offset_seconds']) ? (int) $data['clock_offset_seconds'] : null,
+            syncBatchId: $batch?->id,
+        );
+
+        if ($offline) {
+            // Hors ligne, le badge était accepté par le registre local : un refus serveur devient un conflit conservé.
+            [$badge, $reason] = $this->findBadge($device, $tokens, $data['qr'], $input->occurredAt);
+            if ($badge === null || $reason === 'other_org') {
+                $batch?->count('rejected', 'badge_unknown');
+
+                return response()->json(['message' => $this->refusalMessage('badge_unknown'), 'code' => 'badge_unknown', 'status' => 'rejected'], 422);
+            }
+            $result = $reason === null
+                ? $recorder->record($device, $badge, $input)
+                : $recorder->recordConflict($device, $badge, $input, $this->refusalCodeFor($reason), $this->refusalMessage($this->refusalCodeFor($reason)));
+        } else {
+            $badge = $this->usableBadge($request, $tokens, $data['qr']);
+            if ($badge instanceof JsonResponse) {
+                return $badge;
+            }
+            $result = $recorder->record($device, $badge, $input);
+        }
+        $batch?->count($result['status'], $result['status'] === 'conflict' ? $result['log']->rejection_reason : null);
 
         $log = $result['log'];
+        if ($result['status'] === 'conflict' || $log->processing_status === 'conflict') {
+            return response()->json([
+                'status' => 'conflict',
+                'message' => 'Pointage conservé : les RH vont le vérifier.',
+                'code' => $log->rejection_reason,
+                'event' => ['id' => $log->event_uuid, 'type' => $log->event_type->value, 'label' => $log->event_type->label(), 'occurred_at' => $log->occurred_at->toIso8601String(), 'capture_status' => $log->capture_status],
+                'employee' => $this->employeeInfo($badge),
+            ], 200);
+        }
         $session = $log->workSession;
         $organization = $this->current->get();
         assert($organization !== null && $session !== null);
@@ -273,18 +338,7 @@ class KioskController extends Controller
         }
 
         $hash = $tokens->hash($qr);
-        $badge = $tokens->looksLikeBadge($qr)
-            ? EmployeeBadge::withoutGlobalScopes()->with('employee')->where('token_hash', $hash)->first()
-            : null;
-
-        $reason = match (true) {
-            $badge === null => 'unknown',
-            $badge->organization_id !== $device->organization_id => 'other_org',
-            $badge->status === BadgeStatus::Revoked || $badge->status === BadgeStatus::Replaced => 'revoked',
-            $badge->effectiveStatus() === BadgeStatus::Expired => 'expired',
-            $badge->employee->status !== RecordStatus::Active => 'inactive_employee',
-            default => null,
-        };
+        [$badge, $reason] = $this->findBadge($device, $tokens, $qr);
 
         if ($reason === null) {
             /** @var EmployeeBadge $badge */
@@ -301,15 +355,42 @@ class KioskController extends Controller
             'occurred_at' => now(),
         ]);
 
-        // Un badge d'une autre organisation est présenté comme inconnu.
-        $code = match ($reason) {
+        $code = $this->refusalCodeFor($reason);
+
+        return response()->json(['message' => $this->refusalMessage($code), 'code' => $code], 422);
+    }
+
+    /** @return array{0: EmployeeBadge|null, 1: string|null} badge trouvé et raison de refus (null : utilisable) */
+    private function findBadge(Device $device, BadgeTokenService $tokens, string $qr, ?CarbonImmutable $at = null): array
+    {
+        $badge = $tokens->looksLikeBadge($qr)
+            ? EmployeeBadge::withoutGlobalScopes()->with('employee')->where('token_hash', $tokens->hash($qr))->first()
+            : null;
+
+        // Hors ligne ($at = heure du pointage) : une révocation, une expiration ou une désactivation
+        // survenue après le pointage ne le remet pas en cause (le badge était valable à ce moment-là).
+        $after = fn (?CarbonInterface $change): bool => $at !== null && $change !== null && $change->gt($at);
+        $reason = match (true) {
+            $badge === null => 'unknown',
+            $badge->organization_id !== $device->organization_id => 'other_org',
+            ($badge->status === BadgeStatus::Revoked || $badge->status === BadgeStatus::Replaced) && ! $after($badge->revoked_at ?? $badge->updated_at) => 'revoked',
+            $badge->effectiveStatus() === BadgeStatus::Expired && ! $after($badge->expires_at) => 'expired',
+            $badge->employee->status !== RecordStatus::Active && ! $after($badge->employee->deactivated_at) => 'inactive_employee',
+            default => null,
+        };
+
+        return [$reason === 'other_org' ? null : $badge, $reason];
+    }
+
+    /** Un badge d'une autre organisation est présenté comme inconnu. */
+    private function refusalCodeFor(string $reason): string
+    {
+        return match ($reason) {
             'revoked' => 'badge_revoked',
             'expired' => 'badge_expired',
             'inactive_employee' => 'employee_inactive',
             default => 'badge_unknown',
         };
-
-        return response()->json(['message' => $this->refusalMessage($code), 'code' => $code], 422);
     }
 
     /** @return array<string, mixed> */

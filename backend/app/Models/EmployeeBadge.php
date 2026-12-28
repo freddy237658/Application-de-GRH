@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $issued_at
  * @property Carbon|null $expires_at
  * @property Carbon|null $revoked_at
+ * @property Carbon|null $updated_at
  * @property int|null $revoked_by
  * @property string|null $revocation_reason
  * @property Carbon|null $printed_at

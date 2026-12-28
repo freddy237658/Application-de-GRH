@@ -62,6 +62,7 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
   - Côté tablette : Dexie (`services/kiosk/db.ts`) garde jeton, identité, registre et `registry_valid_until`. Une réponse 401 efface tout (désenrôlement).
 - **Pointage (L3) :** `AttendanceRecorder` applique les règles du cahier §4.4 (verrou consultatif par employé, idempotence par `event_uuid`, séquence unique par kiosque) et recalcule la session (retard, départ anticipé, pauses, net) à partir des événements bruts. Les refus lèvent `AttendanceRefused` (422, rien n'est écrit) ; les exceptions acceptées créent une `attendance_anomalies`. Photos : disque `local` (storage/app/private), `attendance/{org}/{Y/m}/{uuid}.jpg`, servies seulement par `/admin/attendance/logs/{uuid}/photo` (consultation auditée).
 - **Suivi RH (L4) :** les pointages bruts ne sont jamais modifiés. Une correction ou un ajout est une ligne `attendance_adjustments` (motif, auteur) ; `AttendanceRecorder::timeline()` fusionne brut et corrections, `recomputeSession()` recalcule la session. `AdjustAttendanceAction` est le seul point d'entrée des régularisations. Les motifs (`attendance_justifications`) sont saisis par les RH, un seul « en attente » par pointage et par type. `innov:attendance:detect-open` (toutes les heures) crée les anomalies arrivée sans départ / pause non clôturée.
+- **Hors ligne (L5) :** chaque pointage passe par la file Dexie `outbox` (`services/kiosk/offline.ts`) avant tout envoi ; `flushQueue()` l'envoie dans l'ordre des numéros avec un `batch_uuid` (`device_sync_batches`, modèle `DeviceSyncBatch`). Sans réseau, `resolveOffline()` n'utilise que le registre local valide (refus s'il est périmé). Côté serveur, `was_offline` : un refus des règles ou un badge invalide à l'heure du pointage devient un log `processing_status = conflict` (hors calculs) + anomalie `sync_conflict`, validable par `POST /admin/anomalies/{id}/accept-event` (ajout via `AdjustAttendanceAction`). `config` renvoie `last_sequence` pour reprendre la numérotation après réenrôlement. PWA : `vite-plugin-pwa` (service worker en production seulement, jamais de cache des réponses API).
   - Kiosque : `POST /kiosk/badges/resolve` renvoie l'état de présence et l'action proposée ; `POST /kiosk/attendance` (multipart) enregistre. Front : `features/kiosk/AttendanceFlow.tsx`, caméra et ZXing dans `services/kiosk/camera.ts`.
 - **Traductions :** `lang/fr/*.php` (sans elles, l'API renvoyait « validation.required »).
 - **Valeurs par défaut :** Africa/Douala, lundi à vendredi 08:00-17:00, tolérance 10 min, rétention photo 90 jours, file hors ligne 100 (alerte à 80), registre kiosque 24 h, code de jumelage 5 min.
@@ -80,8 +81,8 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
 - [x] Espace superadministrateur INNOVTECH (branche `superadmin`) : organisations, invitation de l'administrateur, suspension.
 - [x] L3 pointage en ligne : lecture QR caméra, action proposée, photo, sessions, présence en direct, journal des pointages.
 - [x] L4 suivi RH : tableau de bord, retards et départs anticipés, motifs (justifications), régularisations, anomalies, fiche journée, historique employé.
-- [ ] Prochain lot : L5 mode hors ligne.
-- [ ] L5 mode hors ligne.
+- [x] L5 mode hors ligne : file locale, registre local, PWA, lots de synchronisation, conflits.
+- [ ] Prochain lot : L6 rapports et alertes.
 - [ ] L6 rapports et alertes.
 - [ ] L7 recette (pilote le 22 mars 2027).
 

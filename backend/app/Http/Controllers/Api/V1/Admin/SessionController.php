@@ -45,7 +45,7 @@ class SessionController extends Controller
 
         $type = $late ? AttendanceEventType::Arrival : AttendanceEventType::Departure;
         $logs = AttendanceLog::query()->with('justifications')
-            ->whereIn('work_session_id', $sessions->pluck('id'))->where('event_type', $type)
+            ->whereIn('work_session_id', $sessions->pluck('id'))->where('event_type', $type)->where('processing_status', 'accepted')
             ->orderBy('occurred_at')->get()->groupBy('work_session_id');
 
         $rows = $sessions->map(function (WorkSession $s) use ($logs, $late) {
@@ -97,6 +97,7 @@ class SessionController extends Controller
                     'device_time' => $e['log']?->occurred_at->toIso8601String(),
                     'received_at' => $e['log']?->received_at->toIso8601String(),
                     'capture_status' => $e['log']?->capture_status,
+                    'was_offline' => $e['log']->was_offline ?? false,
                     'has_photo' => $e['log']?->photo?->status === 'stored',
                     'original_time' => $e['original_time']?->toIso8601String(),
                     'adjustment' => $e['adjustment'] ? [

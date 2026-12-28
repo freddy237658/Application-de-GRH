@@ -111,3 +111,13 @@ En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
 - **Fiche journée** : chronologie d'une journée, photos, correction d'un pointage ou ajout d'un pointage oublié. Le pointage du kiosque reste intact, la correction s'ajoute avec son motif et son auteur, et les calculs sont refaits.
 - **Fiche employé** : historique mensuel des présences.
 - Une tâche planifiée (`php artisan innov:attendance:detect-open`, toutes les heures) signale les arrivées sans départ et les pauses non clôturées.
+
+## Mode hors ligne (lot L5)
+
+- La tablette est une application installable (PWA) : une fois ouverte en ligne, elle redémarre sans réseau.
+- Sans réseau, le badge est vérifié avec la liste locale des badges (rechargée toutes les 15 minutes, valable 24 h). Si cette liste a plus de 24 h, la tablette refuse le pointage et renvoie vers les RH (une révocation récente pourrait être inconnue).
+- Chaque pointage est d'abord écrit sur la tablette, photo comprise, puis envoyé. Sans réseau, il attend : 100 pointages au plus, alerte à 80, jamais d'effacement. L'envoi reprend toutes les 30 secondes et au retour du réseau, dans l'ordre, sans doublon.
+- Le serveur revérifie tout. Un pointage hors ligne refusé par les règles (double arrivée, badge révoqué avant le pointage…) n'est pas perdu : il devient un **conflit** dans **Anomalies**, que les RH valident ou écartent avec une note. Un badge révoqué après le pointage ne le remet pas en cause.
+- L'écart d'horloge de la tablette, mesuré au dernier contact, accompagne chaque pointage hors ligne (horloge suspecte au-delà de 2 minutes).
+- **Synchronisations** (`/admin/synchronisations`) : file en attente par kiosque, lots reçus, conflits.
+- Pour essayer la version installable en local : `npm run build && npm run preview` (port 4173), puis ouvrir `http://localhost:4173/kiosk`.

@@ -33,6 +33,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $gps_accuracy_m
  * @property string $capture_status
  * @property string $processing_status
+ * @property string|null $rejection_reason
+ * @property int|null $sync_batch_id
  * @property-read Employee $employee
  * @property-read Device $device
  * @property-read WorkSession|null $workSession

@@ -22,5 +22,8 @@ final readonly class AttendanceInput
         public ?float $gpsAccuracy = null,
         public ?CarbonImmutable $gpsCapturedAt = null,
         public ?UploadedFile $photo = null,
+        /** Hors ligne : décalage de l'horloge de la tablette mesuré au dernier contact avec le serveur (secondes). */
+        public ?int $clockOffsetSeconds = null,
+        public ?int $syncBatchId = null,
     ) {}
 }

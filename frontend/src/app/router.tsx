@@ -13,6 +13,8 @@ import { VerifyEmailPage } from '../features/auth/VerifyEmailPage'
 import { AcceptInvitationPage } from '../features/auth/AcceptInvitationPage'
 import { ProfilePage } from '../features/account/ProfilePage'
 import { UsersPage } from '../features/users/UsersPage'
+import { BadgesPage } from '../features/badges/BadgesPage'
+import { DevicesPage } from '../features/devices/DevicesPage'
 import { DepartmentsPage } from '../features/departments/DepartmentsPage'
 import { EmployeesPage } from '../features/employees/EmployeesPage'
 import { EmployeeDetailPage } from '../features/employees/EmployeeDetailPage'
@@ -42,10 +44,12 @@ export const router = createBrowserRouter([
       { path: 'departments', element: <DepartmentsPage /> },
       { path: 'schedules', element: <SchedulesPage /> },
       { path: 'settings', element: <SettingsPage /> },
+      { path: 'badges', element: <BadgesPage /> },
+      { path: 'devices', element: <DevicesPage /> },
       { path: 'users', element: <UsersPage /> },
       { path: 'profile', element: <ProfilePage /> },
     ],
   },
-  // Le kiosque n'utilise pas de compte : il sera associé par code de jumelage (lot L2).
+  // Le kiosque n'utilise pas de compte : il est associé par code de jumelage (jeton d'appareil).
   { path: '/kiosk', element: <KioskLayout />, children: [{ index: true, element: <KioskHomePage /> }] },
 ])

@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -31,6 +32,14 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('register', fn (Request $request) => Limit::perHour(5)->by('ip:'.$request->ip()));
         RateLimiter::for('account-token', fn (Request $request) => Limit::perMinute(10)->by('ip:'.$request->ip()));
         RateLimiter::for('verification-email', fn (Request $request) => Limit::perMinutes(10, 3)->by('user:'.$request->user()?->getAuthIdentifier()));
+
+        // L'administration n'utilise que la session Sanctum : aucun jeton « Bearer » n'est accepté
+        // (le kiosque a son propre jeton d'appareil, sur ses propres routes).
+        Sanctum::getAccessTokenFromRequestUsing(fn () => null);
+
+        // Kiosques : jumelage 5 essais par minute par adresse IP ; trafic normal par appareil.
+        RateLimiter::for('kiosk-pair', fn (Request $request) => Limit::perMinute(5)->by('ip:'.$request->ip()));
+        RateLimiter::for('kiosk', fn (Request $request) => Limit::perMinute(240)->by('device:'.$request->attributes->get('device')?->getKey()));
 
         // Règle unique de mot de passe pour toute l'application.
         Password::defaults(fn () => Password::min(10)->letters()->numbers()->max(255));

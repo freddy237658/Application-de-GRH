@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\BadgeController;
 use App\Http\Controllers\Api\V1\Admin\DepartmentController;
+use App\Http\Controllers\Api\V1\Admin\DeviceController;
 use App\Http\Controllers\Api\V1\Admin\EmployeeController;
 use App\Http\Controllers\Api\V1\Admin\OrganizationController;
 use App\Http\Controllers\Api\V1\Admin\SettingsController;
@@ -19,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 | API INNOVPOINTAGE — toutes les routes sont préfixées par /api/v1.
-| Espaces : auth (public), admin (session Sanctum + organisation), kiosk (jeton d'appareil, lot L2).
+| Espaces : auth (public), admin (session Sanctum + organisation), kiosk (jeton d'appareil) dans routes/kiosk.php.
 */
 Route::prefix('v1')->group(function () {
     Route::get('health', HealthController::class)->name('health');
@@ -67,6 +69,17 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('employees', EmployeeController::class)->except('destroy');
         Route::post('employees/{employee}/deactivate', [EmployeeController::class, 'deactivate']);
         Route::post('employees/{employee}/activate', [EmployeeController::class, 'activate']);
+
+        Route::get('badges', [BadgeController::class, 'index']);
+        Route::post('badges/print', [BadgeController::class, 'print']);
+        Route::post('badges/{badge}/revoke', [BadgeController::class, 'revoke']);
+        Route::post('badges/{badge}/renew', [BadgeController::class, 'renew']);
+        Route::get('employees/{employee}/badges', [BadgeController::class, 'history']);
+        Route::post('employees/{employee}/badges', [BadgeController::class, 'store']);
+
+        Route::apiResource('devices', DeviceController::class)->except('destroy');
+        Route::post('devices/{device}/pairing-code', [DeviceController::class, 'pairingCode']);
+        Route::post('devices/{device}/revoke', [DeviceController::class, 'revoke']);
 
         Route::get('schedules/weekly', [WorkScheduleController::class, 'weekly']);
         Route::apiResource('schedules', WorkScheduleController::class)->except('destroy');

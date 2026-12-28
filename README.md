@@ -63,3 +63,24 @@ docker compose exec app php artisan innov:organization:create "Nom de l'organisa
 Règle de mot de passe : 10 caractères minimum, avec lettres et chiffres. Changer de mot de passe déconnecte les autres appareils.
 
 En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
+
+## Badges QR et kiosques (lot L2)
+
+| Écran | Ce qu'on y fait |
+| --- | --- |
+| Badges QR (`/admin/badges`) | Voir qui a un badge actif, expiré, révoqué ou aucun ; créer, renouveler, révoquer (avec motif) ; imprimer un badge ou une sélection en PDF |
+| Fiche employé | Badge en cours, historique, impression |
+| Kiosques (`/admin/devices`) | Créer un kiosque, afficher son code de jumelage (8 caractères, 5 minutes, usage unique), voir l'état en ligne, la version et la file en attente, révoquer |
+| Tablette (`/kiosk`) | Saisir le code de jumelage ; la tablette garde son jeton et le registre des badges dans le navigateur (IndexedDB) |
+
+**Formats PDF :** carte CR80 (54 × 85,6 mm, une par page) pour imprimante à cartes, ou A4 (9 cartes par feuille, traits de coupe). Imprimer à 100 %.
+
+**Sécurité des QR :**
+- Le QR contient un identifiant opaque (`IPB1.` + 32 caractères, 192 bits), sans aucune donnée personnelle.
+- La base ne garde que son empreinte SHA-256.
+- Le jeton est recalculé à l'impression à partir du secret `INNOV_BADGE_SECRET` : à définir une fois en production et à ne jamais changer, sinon tous les badges imprimés deviennent invalides.
+- Un QR imprimé peut être photocopié : un badge perdu doit être révoqué.
+
+**Kiosque :**
+- Il s'authentifie par l'en-tête `Authorization: Device <jeton>` sur `/api/v1/kiosk/*` uniquement. La révocation coupe l'accès immédiatement.
+- La tâche `innov:badges:expire` (planifiée chaque nuit à 1 h) passe les badges arrivés à échéance en « expiré ». En production, lancez `php artisan schedule:work` ou une tâche cron.

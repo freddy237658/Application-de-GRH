@@ -74,3 +74,41 @@ export type Settings = {
 }
 
 export const WEEKDAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'] as const
+
+export type BadgeStatus = 'active' | 'expired' | 'revoked' | 'replaced'
+
+export type Badge = {
+  id: string
+  badge_number: string
+  status: BadgeStatus
+  status_label: string
+  issued_at: string
+  expires_at: string | null
+  revoked_at: string | null
+  revocation_reason: string | null
+  printed_at: string | null
+  print_count: number
+}
+
+export type BadgeRow = {
+  employee: { id: string; full_name: string; employee_number: string; job_title: string | null; status: string; department: string | null }
+  badge: Badge | null
+}
+
+export type BadgeList = Paginated<BadgeRow> & { stats: { active: number; expired: number; without_badge: number } }
+
+export type Device = {
+  id: string
+  name: string
+  location_label: string | null
+  status: 'pending' | 'active' | 'revoked'
+  status_label: string
+  online: boolean
+  app_version: string | null
+  last_seen_at: string | null
+  last_known_queue_size: number | null
+  last_clock_skew_seconds: number | null
+  paired_at: string | null
+  revoked_at: string | null
+  created_at: string | null
+}

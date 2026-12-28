@@ -50,6 +50,15 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
   - Les routes de gestion des comptes sont protégées par `EnsureOrgAdmin`.
   - L'inscription libre est derrière `config('innovpointage.self_registration')` (env `INNOV_SELF_REGISTRATION`) : décision utilisateur du 7 déc. 2026, ouverte en local et fermée en production par défaut.
   - Règle de mot de passe unique : `Password::defaults()`, avec son équivalent côté React dans `features/auth/passwordRules.ts`.
+- **Badges (L2) :** jeton QR = `IPB1.` + HMAC-SHA256(`INNOV_BADGE_SECRET`, public_id du badge), tronqué à 32 caractères base64url (`BadgeTokenService`).
+  - En base, seulement `token_hash` (SHA-256 du QR entier).
+  - Le PDF est généré par dompdf (`resources/views/badges/*.blade.php`) et le QR par tc-lib-barcode en PNG. GD est requis.
+  - Un seul badge actif par employé. Renouveler fait passer l'ancien à `replaced`.
+- **Kiosques (L2) :** routes dans `routes/kiosk.php`, montées hors du groupe `api` (pas de session ni de CSRF).
+  - Middleware `AuthenticateDevice` : en-tête `Authorization: Device <64 car.>`, empreinte en base, puis fixe `CurrentOrganization`.
+  - Sanctum n'accepte aucun jeton Bearer (`getAccessTokenFromRequestUsing` renvoie null).
+  - Code de jumelage : 8 caractères, empreinte seulement, 5 min, usage unique, un seul en attente par kiosque.
+  - Côté tablette : Dexie (`services/kiosk/db.ts`) garde jeton, identité, registre et `registry_valid_until`. Une réponse 401 efface tout (désenrôlement).
 - **Valeurs par défaut :** Africa/Douala, lundi à vendredi 08:00-17:00, tolérance 10 min, rétention photo 90 jours, file hors ligne 100 (alerte à 80), registre kiosque 24 h, code de jumelage 5 min.
 
 ## Tests
@@ -62,8 +71,8 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
 - [x] L0 socle : base de données, organisations, connexion RH, isolation.
 - [x] L1 référentiel RH : départements, employés, horaires, paramètres.
 - [x] Authentification admin complète : inscription (interrupteur), confirmation d'e-mail, invitations, gestion des comptes, profil, mot de passe.
-- [ ] L2 badges QR et kiosques (jumelage, registre). Prochain lot.
-- [ ] L3 pointage en ligne (démo tablette le 22 janvier 2027).
+- [x] L2 badges QR (émission, PDF carte/A4, révocation, renouvellement, expiration) et kiosques (jumelage, jeton, heartbeat, registre, résolution de badge, révocation).
+- [ ] L3 pointage en ligne : lecture QR caméra, action proposée, photo, sessions (démo tablette le 22 janvier 2027). Prochain lot.
 - [ ] L4 suivi RH.
 - [ ] L5 mode hors ligne.
 - [ ] L6 rapports et alertes.

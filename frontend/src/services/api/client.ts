@@ -65,3 +65,28 @@ export function toQuery(params: Record<string, string | number | undefined | nul
   const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
   return entries.length ? '?' + new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString() : ''
 }
+
+/** POST qui renvoie un fichier (PDF…) : déclenche le téléchargement dans le navigateur. */
+export async function download(path: string, data: unknown, fallbackName: string): Promise<void> {
+  await ensureCsrfCookie()
+  const xsrf = readCookie('XSRF-TOKEN')
+  const response = await fetch(`/api/v1${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...(xsrf ? { 'X-XSRF-TOKEN': xsrf } : {}) },
+    body: JSON.stringify(data),
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new ApiError(response.status, body.code, body.message ?? 'Téléchargement impossible', body.errors ?? {})
+  }
+  const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}

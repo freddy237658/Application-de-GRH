@@ -7,6 +7,8 @@ const nav: [string, string][] = [
   ['/admin/employees', 'Employés'],
   ['/admin/departments', 'Départements'],
   ['/admin/schedules', 'Horaires'],
+  ['/admin/badges', 'Badges QR'],
+  ['/admin/devices', 'Kiosques'],
   ['/admin/users', 'Utilisateurs'],
   ['/admin/settings', 'Paramètres'],
 ]

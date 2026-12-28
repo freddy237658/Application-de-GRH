@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -26,7 +27,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $hire_date
  * @property RecordStatus $status
  * @property Carbon|null $deactivated_at
+ * @property string|null $photo_path
  * @property-read Department|null $department
+ * @property-read EmployeeBadge|null $activeBadge
  */
 class Employee extends Model
 {
@@ -59,6 +62,24 @@ class Employee extends Model
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    /** @return HasMany<EmployeeBadge, $this> */
+    public function badges(): HasMany
+    {
+        return $this->hasMany(EmployeeBadge::class)->orderByDesc('issued_at');
+    }
+
+    /** @return HasOne<EmployeeBadge, $this> */
+    public function activeBadge(): HasOne
+    {
+        return $this->hasOne(EmployeeBadge::class)->where('status', 'active');
+    }
+
+    /** @return HasOne<EmployeeBadge, $this> */
+    public function latestBadge(): HasOne
+    {
+        return $this->hasOne(EmployeeBadge::class)->latestOfMany('issued_at');
     }
 
     /** @return HasMany<EmployeeScheduleAssignment, $this> */

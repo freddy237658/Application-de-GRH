@@ -5,6 +5,7 @@ import { Btn, Card, ErrorBox, Loading, PageHeader, StatusBadge } from '../../com
 import { formatDate } from '../../lib/format'
 import { useEmployee, useToggleEmployee } from './api'
 import { EmployeeForm } from './EmployeeForm'
+import { EmployeeBadgeCard } from '../badges/EmployeeBadgeCard'
 
 export function EmployeeDetailPage() {
   const { id } = useParams()
@@ -49,6 +50,7 @@ export function EmployeeDetailPage() {
             {rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-slate-500">{k}</dt><dd className="col-span-2 text-slate-900">{v}</dd></div>)}
           </dl>
         </Card>
+        <EmployeeBadgeCard employeeId={e.id} employeeName={e.full_name} active={e.status === 'active'} />
         <Card className="p-5">
           <h2 className="mb-3 font-semibold text-slate-900">Horaires</h2>
           {e.schedule_assignments?.length ? (

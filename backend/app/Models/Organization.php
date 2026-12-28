@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $name
  * @property string $slug
  * @property string $timezone
+ * @property string $locale
+ * @property string|null $logo_path
  * @property OrganizationStatus $status
  */
 class Organization extends Model

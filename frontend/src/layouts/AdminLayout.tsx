@@ -4,6 +4,8 @@ import { useLogout, useSession } from '../features/auth/useSession'
 
 const nav: [string, string][] = [
   ['/admin', 'Tableau de bord'],
+  ['/admin/presence', 'Présence en direct'],
+  ['/admin/attendance', 'Pointages'],
   ['/admin/employees', 'Employés'],
   ['/admin/departments', 'Départements'],
   ['/admin/schedules', 'Horaires'],

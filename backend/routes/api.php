@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\AttendanceController;
 use App\Http\Controllers\Api\V1\Admin\BadgeController;
 use App\Http\Controllers\Api\V1\Admin\DepartmentController;
 use App\Http\Controllers\Api\V1\Admin\DeviceController;
@@ -85,6 +86,10 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('devices', DeviceController::class)->except('destroy');
         Route::post('devices/{device}/pairing-code', [DeviceController::class, 'pairingCode']);
         Route::post('devices/{device}/revoke', [DeviceController::class, 'revoke']);
+
+        Route::get('attendance/presence', [AttendanceController::class, 'presence']);
+        Route::get('attendance/logs', [AttendanceController::class, 'logs']);
+        Route::get('attendance/logs/{event}/photo', [AttendanceController::class, 'photo']);
 
         Route::get('schedules/weekly', [WorkScheduleController::class, 'weekly']);
         Route::apiResource('schedules', WorkScheduleController::class)->except('destroy');

@@ -60,6 +60,9 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
   - Sanctum n'accepte aucun jeton Bearer (`getAccessTokenFromRequestUsing` renvoie null).
   - Code de jumelage : 8 caractères, empreinte seulement, 5 min, usage unique, un seul en attente par kiosque.
   - Côté tablette : Dexie (`services/kiosk/db.ts`) garde jeton, identité, registre et `registry_valid_until`. Une réponse 401 efface tout (désenrôlement).
+- **Pointage (L3) :** `AttendanceRecorder` applique les règles du cahier §4.4 (verrou consultatif par employé, idempotence par `event_uuid`, séquence unique par kiosque) et recalcule la session (retard, départ anticipé, pauses, net) à partir des événements bruts. Les refus lèvent `AttendanceRefused` (422, rien n'est écrit) ; les exceptions acceptées créent une `attendance_anomalies`. Photos : disque `local` (storage/app/private), `attendance/{org}/{Y/m}/{uuid}.jpg`, servies seulement par `/admin/attendance/logs/{uuid}/photo` (consultation auditée).
+  - Kiosque : `POST /kiosk/badges/resolve` renvoie l'état de présence et l'action proposée ; `POST /kiosk/attendance` (multipart) enregistre. Front : `features/kiosk/AttendanceFlow.tsx`, caméra et ZXing dans `services/kiosk/camera.ts`.
+- **Traductions :** `lang/fr/*.php` (sans elles, l'API renvoyait « validation.required »).
 - **Valeurs par défaut :** Africa/Douala, lundi à vendredi 08:00-17:00, tolérance 10 min, rétention photo 90 jours, file hors ligne 100 (alerte à 80), registre kiosque 24 h, code de jumelage 5 min.
 
 ## Tests
@@ -74,7 +77,8 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
 - [x] Authentification admin complète : inscription (interrupteur), confirmation d'e-mail, invitations, gestion des comptes, profil, mot de passe.
 - [x] L2 badges QR (émission, PDF carte/A4, révocation, renouvellement, expiration) et kiosques (jumelage, jeton, heartbeat, registre, résolution de badge, révocation).
 - [x] Espace superadministrateur INNOVTECH (branche `superadmin`) : organisations, invitation de l'administrateur, suspension.
-- [ ] L3 pointage en ligne : lecture QR caméra, action proposée, photo, sessions (démo tablette le 22 janvier 2027). Prochain lot.
+- [x] L3 pointage en ligne : lecture QR caméra, action proposée, photo, sessions, présence en direct, journal des pointages.
+- [ ] Prochain lot : L4 suivi RH (anomalies, justificatifs, ajustements).
 - [ ] L4 suivi RH.
 - [ ] L5 mode hors ligne.
 - [ ] L6 rapports et alertes.

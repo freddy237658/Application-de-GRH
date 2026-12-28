@@ -20,6 +20,8 @@ import { EmployeesPage } from '../features/employees/EmployeesPage'
 import { EmployeeDetailPage } from '../features/employees/EmployeeDetailPage'
 import { SchedulesPage } from '../features/schedules/SchedulesPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { PresencePage } from '../features/attendance/PresencePage'
+import { AttendanceLogPage } from '../features/attendance/AttendanceLogPage'
 import { platformPath } from '../features/platform/paths'
 import { PlatformLoginPage } from '../features/platform/PlatformLoginPage'
 import { PlatformLayout } from '../features/platform/PlatformLayout'
@@ -46,6 +48,8 @@ export const router = createBrowserRouter([
     element: <RequireAuth><AdminLayout /></RequireAuth>,
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: 'presence', element: <PresencePage /> },
+      { path: 'attendance', element: <AttendanceLogPage /> },
       { path: 'employees', element: <EmployeesPage /> },
       { path: 'employees/:id', element: <EmployeeDetailPage /> },
       { path: 'departments', element: <DepartmentsPage /> },

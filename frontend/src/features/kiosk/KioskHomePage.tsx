@@ -2,14 +2,15 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Loader2, Wifi, WifiOff } from 'lucide-react'
 import { ApiError } from '../../services/api/client'
 import { getMeta, kioskDb, wipeKiosk } from '../../services/kiosk/db'
-import { fetchConfig, pairKiosk, sendHeartbeat, syncRegistry, type KioskIdentity } from '../../services/kiosk/client'
+import { fetchConfig, pairKiosk, sendHeartbeat, syncRegistry, type KioskConfig, type KioskIdentity } from '../../services/kiosk/client'
+import { AttendanceFlow } from './AttendanceFlow'
 
 const HEARTBEAT_MS = 60_000
 const REGISTRY_MS = 15 * 60_000
 
 type State = { kind: 'loading' } | { kind: 'unpaired'; reason?: string } | { kind: 'ready'; identity: KioskIdentity }
 
-/** Kiosque : jumelage de la tablette puis écran d'accueil. La lecture QR et la photo arrivent au lot L3. */
+/** Kiosque : jumelage de la tablette puis écran de pointage (lecture QR, action, photo). */
 export function KioskHomePage() {
   const [state, setState] = useState<State>({ kind: 'loading' })
 
@@ -77,6 +78,7 @@ function ReadyScreen({ identity, onRevoked }: { identity: KioskIdentity; onRevok
   const [online, setOnline] = useState(() => navigator.onLine)
   const [registry, setRegistry] = useState<{ count: number; validUntil: string | null }>({ count: 0, validUntil: null })
   const [clockSuspect, setClockSuspect] = useState(false)
+  const [config, setConfig] = useState<KioskConfig | null>(null)
   const timezone = identity.organization.timezone ?? 'Africa/Douala'
 
   const refreshLocal = useCallback(async () => {
@@ -98,7 +100,8 @@ function ReadyScreen({ identity, onRevoked }: { identity: KioskIdentity; onRevok
     const beat = () => sendHeartbeat(0).then((r) => { setOnline(true); setClockSuspect(r.clock_suspect) }).catch(handle)
     // Le compteur local est relu après chaque tentative, réussie ou non (hors ligne : registre déjà en mémoire).
     const sync = () => syncRegistry().catch(handle).finally(refreshLocal)
-    fetchConfig().catch(handle)
+    getMeta<KioskConfig>('config').then((c) => { if (c) setConfig(c) })
+    fetchConfig().then(setConfig).catch(handle)
     beat()
     sync()
     const hb = setInterval(beat, HEARTBEAT_MS)
@@ -118,13 +121,26 @@ function ReadyScreen({ identity, onRevoked }: { identity: KioskIdentity; onRevok
           {online ? <><Wifi className="size-4" aria-hidden /> En ligne</> : <><WifiOff className="size-4 text-amber-300" aria-hidden /> Hors ligne</>}
         </span>
       </header>
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-        <p className="text-7xl font-semibold tabular-nums" aria-label="Heure">{time}</p>
-        <p className="text-xl capitalize text-blue-100">{date}</p>
-        <p className="mt-8 rounded-lg bg-white/10 px-6 py-3 text-lg">Présentez votre badge devant la caméra</p>
-        {stale && <p role="alert" className="rounded-md bg-amber-400/20 px-4 py-2 text-amber-100">Registre des badges périmé : reconnectez la tablette à Internet.</p>}
-        {clockSuspect && <p role="alert" className="rounded-md bg-amber-400/20 px-4 py-2 text-amber-100">L’heure de la tablette est décalée. Corrigez-la dans les réglages Android.</p>}
+      <div className="flex items-end justify-between px-6 pb-4">
+        <div>
+          <p className="text-6xl font-semibold tabular-nums" aria-label="Heure">{time}</p>
+          <p className="text-lg capitalize text-blue-100">{date}</p>
+        </div>
+        <div className="flex max-w-md flex-col items-end gap-2">
+          {stale && <p role="alert" className="rounded-md bg-amber-400/20 px-4 py-2 text-amber-100">Registre des badges périmé : reconnectez la tablette à Internet.</p>}
+          {clockSuspect && <p role="alert" className="rounded-md bg-amber-400/20 px-4 py-2 text-amber-100">L’heure de la tablette est décalée. Corrigez-la dans les réglages Android.</p>}
+        </div>
       </div>
+      <AttendanceFlow
+        settings={{
+          photoRequired: config?.settings.photo_required ?? true,
+          soundEnabled: config?.settings.sound_enabled ?? true,
+          gpsEnabled: config?.settings.gps_enabled ?? false,
+          timezone,
+        }}
+        onUnauthorized={onRevoked}
+        onNetwork={setOnline}
+      />
       <footer className="px-6 py-3 text-xs text-blue-200">{registry.count} badge(s) en mémoire · 0 pointage en attente</footer>
     </div>
   )

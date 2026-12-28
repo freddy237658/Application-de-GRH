@@ -93,3 +93,11 @@ En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
 - Une suspension coupe immédiatement les sessions, les connexions et les kiosques de l'organisation.
 - Pour créer un compte : `php artisan innov:operator:create email@innovtech.cm "Nom"`, qui affiche un mot de passe provisoire.
 - En local, le compte de démo est `superadmin@innovtech.local` / `Demo2026!pointage`.
+
+## Pointage sur la tablette (lot L3)
+
+- La tablette jumelée ouvre la caméra frontale (`/kiosk`). L'employé présente son badge, le kiosque propose l'action attendue : arrivée, pause, retour ou départ. Il peut aussi choisir une autre action autorisée.
+- Une photo est prise en direct à l'arrivée et au départ (JPEG 640×480). Elle est stockée en privé et n'est visible que par l'administration, chaque consultation étant tracée.
+- Les règles du cahier sont appliquées : pas de double arrivée, pas de pause sans arrivée, départ sans arrivée accepté avec anomalie, horaires de nuit, retard et dépassement de tolérance, départ anticipé, temps net.
+- Côté administration : **Présence en direct** (`/admin/presence`) et **Pointages** (`/admin/attendance`), avec les photos.
+- Le mode hors ligne (file d'attente sur la tablette) arrive au lot L5. En L3, si le réseau coupe, le pointage est refusé et l'employé réessaie.

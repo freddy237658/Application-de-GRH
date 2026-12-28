@@ -3,19 +3,24 @@
 namespace App\Http\Controllers\Api\V1\Kiosk;
 
 use App\Actions\Device\PairDeviceAction;
+use App\Enums\AttendanceEventType;
 use App\Enums\BadgeStatus;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\EmployeeBadge;
 use App\Models\OrganizationSettings;
+use App\Services\Attendance\AttendanceInput;
+use App\Services\Attendance\AttendanceRecorder;
 use App\Services\Badge\BadgeTokenService;
 use App\Support\CurrentOrganization;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
 
 /**
  * API du kiosque (jeton d'appareil). Aucune route d'administration n'est accessible ici.
@@ -160,7 +165,101 @@ class KioskController extends Controller
     }
 
     /** Vérification en ligne d'un QR lu par le kiosque. */
-    public function resolveBadge(Request $request, BadgeTokenService $tokens): JsonResponse
+    public function resolveBadge(Request $request, BadgeTokenService $tokens, AttendanceRecorder $recorder): JsonResponse
+    {
+        $data = $request->validate(['qr' => ['required', 'string', 'max:200']]);
+        $badge = $this->usableBadge($request, $tokens, $data['qr']);
+        if ($badge instanceof JsonResponse) {
+            return $badge;
+        }
+
+        $employee = $badge->employee;
+        $organization = $this->current->get();
+        assert($organization !== null);
+        $settings = OrganizationSettings::query()->firstOrFail();
+
+        return response()->json([
+            'badge' => ['number' => $badge->badge_number, 'expires_at' => $badge->expires_at?->toIso8601String()],
+            'employee' => $this->employeeInfo($badge),
+            // État de présence et action proposée (mode hybride, §4.2).
+            'presence' => $recorder->presence($employee, $organization, $settings)->toArray(),
+        ]);
+    }
+
+    /** Pointage en ligne : arrivée, début ou fin de pause, départ, avec photo pour l'arrivée et le départ. */
+    public function record(Request $request, BadgeTokenService $tokens, AttendanceRecorder $recorder): JsonResponse
+    {
+        $data = $request->validate([
+            'qr' => ['required', 'string', 'max:200'],
+            'event_uuid' => ['required', 'uuid'],
+            'event_type' => ['required', Rule::enum(AttendanceEventType::class)],
+            'selection_mode' => ['required', Rule::in(['auto', 'manual'])],
+            'occurred_at' => ['required', 'date', 'after:-7 days', 'before:+5 minutes'],
+            'device_sequence' => ['required', 'integer', 'min:1'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'gps_accuracy_m' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'gps_captured_at' => ['nullable', 'date'],
+            // JPEG compressé par la tablette (cible 640×480, 30 à 50 Ko).
+            'photo' => ['nullable', 'file', 'mimetypes:image/jpeg', 'max:400', 'dimensions:max_width=1920,max_height=1920'],
+        ], [
+            'occurred_at.before' => 'L\'heure de la tablette est en avance. Vérifiez sa date et son heure.',
+            'photo.max' => 'Photo trop lourde (400 Ko au maximum).',
+        ]);
+
+        $badge = $this->usableBadge($request, $tokens, $data['qr']);
+        if ($badge instanceof JsonResponse) {
+            return $badge;
+        }
+
+        $result = $recorder->record($this->device($request), $badge, new AttendanceInput(
+            eventUuid: strtolower($data['event_uuid']),
+            type: AttendanceEventType::from($data['event_type']),
+            selectionMode: $data['selection_mode'],
+            occurredAt: CarbonImmutable::parse($data['occurred_at'])->utc(),
+            deviceSequence: (int) $data['device_sequence'],
+            latitude: isset($data['latitude']) ? (float) $data['latitude'] : null,
+            longitude: isset($data['longitude']) ? (float) $data['longitude'] : null,
+            gpsAccuracy: isset($data['gps_accuracy_m']) ? (float) $data['gps_accuracy_m'] : null,
+            gpsCapturedAt: isset($data['gps_captured_at']) ? CarbonImmutable::parse($data['gps_captured_at']) : null,
+            photo: $request->file('photo'),
+        ));
+
+        $log = $result['log'];
+        $session = $log->workSession;
+        $organization = $this->current->get();
+        assert($organization !== null && $session !== null);
+        $time = $log->occurred_at->setTimezone($organization->timezone)->format('H:i');
+        $first = $badge->employee->first_name;
+
+        return response()->json([
+            'status' => $result['status'],
+            'message' => match ($log->event_type) {
+                AttendanceEventType::Arrival => "Bonjour {$first}, arrivée enregistrée à {$time}.",
+                AttendanceEventType::BreakStart => "Bonne pause {$first}. Début de pause à {$time}.",
+                AttendanceEventType::BreakEnd => "Bon retour {$first}. Fin de pause à {$time}.",
+                AttendanceEventType::Departure => "Au revoir {$first}, départ enregistré à {$time}.",
+            },
+            'event' => [
+                'id' => $log->event_uuid,
+                'type' => $log->event_type->value,
+                'label' => $log->event_type->label(),
+                'occurred_at' => $log->occurred_at->toIso8601String(),
+                'capture_status' => $log->capture_status,
+            ],
+            'employee' => $this->employeeInfo($badge),
+            'session' => [
+                'state' => $session->state->value,
+                'late_minutes' => $session->late_over_tolerance_minutes > 0 ? $session->late_minutes : 0,
+                'early_leave_minutes' => $session->early_leave_minutes,
+                'net_minutes' => $session->net_minutes,
+                'is_off_schedule' => $session->is_off_schedule,
+            ],
+        ], $result['status'] === 'accepted' ? 201 : 200);
+    }
+
+    /** Badge valide de l'organisation du kiosque, sinon la réponse de refus (et la tentative est journalisée). */
+    private function usableBadge(Request $request, BadgeTokenService $tokens, string $qr): EmployeeBadge|JsonResponse
     {
         $device = $this->device($request);
         $limiterKey = 'kiosk-invalid-badge:'.$device->id;
@@ -173,10 +272,8 @@ class KioskController extends Controller
             ], 429);
         }
 
-        $data = $request->validate(['qr' => ['required', 'string', 'max:200']]);
-        $hash = $tokens->hash($data['qr']);
-
-        $badge = $tokens->looksLikeBadge($data['qr'])
+        $hash = $tokens->hash($qr);
+        $badge = $tokens->looksLikeBadge($qr)
             ? EmployeeBadge::withoutGlobalScopes()->with('employee')->where('token_hash', $hash)->first()
             : null;
 
@@ -189,40 +286,44 @@ class KioskController extends Controller
             default => null,
         };
 
-        if ($reason !== null) {
-            RateLimiter::hit($limiterKey, 30);
-            DB::table('failed_attempts')->insert([
-                'organization_id' => $device->organization_id,
-                'device_id' => $device->id,
-                'kind' => 'badge',
-                'fingerprint' => $hash,
-                'reason' => $reason,
-                'occurred_at' => now(),
-            ]);
-
-            // Un badge d'une autre organisation est présenté comme inconnu.
-            $code = match ($reason) {
-                'revoked' => 'badge_revoked',
-                'expired' => 'badge_expired',
-                'inactive_employee' => 'employee_inactive',
-                default => 'badge_unknown',
-            };
-
-            return response()->json(['message' => $this->refusalMessage($code), 'code' => $code], 422);
+        if ($reason === null) {
+            /** @var EmployeeBadge $badge */
+            return $badge;
         }
 
-        /** @var EmployeeBadge $badge */
+        RateLimiter::hit($limiterKey, 30);
+        DB::table('failed_attempts')->insert([
+            'organization_id' => $device->organization_id,
+            'device_id' => $device->id,
+            'kind' => 'badge',
+            'fingerprint' => $hash,
+            'reason' => $reason,
+            'occurred_at' => now(),
+        ]);
+
+        // Un badge d'une autre organisation est présenté comme inconnu.
+        $code = match ($reason) {
+            'revoked' => 'badge_revoked',
+            'expired' => 'badge_expired',
+            'inactive_employee' => 'employee_inactive',
+            default => 'badge_unknown',
+        };
+
+        return response()->json(['message' => $this->refusalMessage($code), 'code' => $code], 422);
+    }
+
+    /** @return array<string, mixed> */
+    private function employeeInfo(EmployeeBadge $badge): array
+    {
         $employee = $badge->employee;
 
-        return response()->json([
-            'badge' => ['number' => $badge->badge_number, 'expires_at' => $badge->expires_at?->toIso8601String()],
-            'employee' => [
-                'id' => $employee->public_id,
-                'name' => $employee->fullName(),
-                'employee_number' => $employee->employee_number,
-                'job_title' => $employee->job_title,
-            ],
-        ]);
+        return [
+            'id' => $employee->public_id,
+            'name' => $employee->fullName(),
+            'first_name' => $employee->first_name,
+            'employee_number' => $employee->employee_number,
+            'job_title' => $employee->job_title,
+        ];
     }
 
     private function refusalCode(string $status, ?string $expiresAt, ?string $employeeStatus): string

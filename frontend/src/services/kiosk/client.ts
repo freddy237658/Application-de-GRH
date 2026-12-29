@@ -10,7 +10,7 @@ export type KioskIdentity = {
   organization: { id: string; name: string; timezone?: string }
 }
 export type KioskConfig = KioskIdentity & {
-  settings: { photo_required: boolean; gps_enabled: boolean; sound_enabled: boolean; offline_queue_limit: number; offline_queue_warning: number; registry_ttl_hours: number; clock_skew_threshold_seconds: number; pin_enabled?: boolean }
+  settings: { photo_required: boolean; gps_enabled: boolean; sound_enabled: boolean; offline_queue_limit: number; offline_queue_warning: number; registry_ttl_hours: number; clock_skew_threshold_seconds: number; pin_enabled?: boolean; express_mode?: 'off' | 'peak' | 'always'; express_windows?: string[] }
   server_time: string
   last_sequence?: number
 }
@@ -121,6 +121,11 @@ export type AttendanceResult = {
   code?: string
 }
 export type GpsFix = { latitude: number; longitude: number; accuracy: number; capturedAt: string }
+
+/** « Pas moi / annuler » juste après un pointage : signalé aux RH, le journal n'est jamais effacé. */
+export async function disputeEvent(uuid: string): Promise<{ message: string }> {
+  return call(`/attendance/${uuid}/dispute`, { method: 'POST' }, await token())
+}
 
 /** Sans badge : matricule + code PIN (en ligne seulement). Renvoie la même réponse qu'un badge, avec un ticket signé. */
 export async function resolvePin(employeeNumber: string, pin: string): Promise<ResolvedBadge & { pin_ticket: string }> {

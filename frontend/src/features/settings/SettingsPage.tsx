@@ -34,6 +34,8 @@ export function SettingsPage() {
       gps_enabled: f.get('gps_enabled') === 'on',
       pin_fallback_enabled: f.get('pin_fallback_enabled') === 'on',
       geofence_policy: f.get('geofence_policy') as Settings['geofence_policy'],
+      express_mode: f.get('express_mode') as Settings['express_mode'],
+      express_windows: String(f.get('express_windows') ?? '').split(/[,;\s]+/).map((w) => w.trim()).filter(Boolean),
       open_session_alert_hours: n('open_session_alert_hours'),
       break_on_departure_policy: f.get('break_on_departure_policy') as Settings['break_on_departure_policy'],
       sound_enabled: f.get('sound_enabled') === 'on',
@@ -85,6 +87,16 @@ export function SettingsPage() {
             <option value="off">Ne pas contrôler la zone</option>
           </Select>
           {check('sound_enabled', 'Signal sonore au pointage')}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select label="Mode rapide (affluence)" name="express_mode" defaultValue={s.express_mode ?? 'peak'}>
+              <option value="peak">Aux heures de pointe</option>
+              <option value="always">Toujours</option>
+              <option value="off">Jamais</option>
+            </Select>
+            <Field label="Heures de pointe" name="express_windows" defaultValue={(s.express_windows ?? ['07:30-08:30', '16:30-17:30']).join(', ')}
+              placeholder="07:30-08:30, 16:30-17:30" error={errors['express_windows.0'] ?? errors.express_windows} />
+          </div>
+          <p className="-mt-2 text-xs text-slate-500">En mode rapide, l’action évidente (arrivée, départ) part dès la lecture du badge, la photo est prise en 1 seconde et la tablette lit le badge suivant pendant le message. Un bouton « Pas moi » signale une erreur aux RH.</p>
           {check('pin_fallback_enabled', 'Pointage de secours par matricule et code PIN (badge oublié), avec photo obligatoire')}
         </Card>
         <Btn type="submit" loading={save.isPending}>Enregistrer les paramètres</Btn>

@@ -197,4 +197,39 @@ describe('Kiosque', () => {
     expect(await screen.findByText('Présentez votre badge')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Pas de badge/ })).toBeNull()
   })
+
+  it('mode rapide : arrivée envoyée dès la lecture, bandeau et « Pas moi »', async () => {
+    await setMeta('token', 't'.repeat(64))
+    await setMeta('identity', identity)
+    const sent: FormData[] = []
+    const disputed: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/kiosk/badges/resolve')) {
+        return json({ badge: {}, employee: { id: 'e1', name: 'Martin Kamga', first_name: 'Martin', employee_number: 'EMP-1', job_title: null },
+          presence: { state: 'absent', proposed: 'arrival', allowed: ['arrival', 'departure'], opened_at: null, closed_at: null } })
+      }
+      if (url.endsWith('/dispute')) { disputed.push(url); return json({ message: 'C’est noté : ce pointage est signalé aux RH, qui le corrigeront.', code: 'disputed' }) }
+      if (url.endsWith('/kiosk/attendance')) {
+        sent.push(init?.body as FormData)
+        return json({ status: 'accepted', message: 'Bonjour Martin, arrivée enregistrée à 07:58.', event: { capture_status: 'captured' }, employee: {}, session: {} }, 201)
+      }
+      if (url.endsWith('/kiosk/registry')) return json(registry)
+      if (url.endsWith('/kiosk/config')) return json({ ...identity, settings: { photo_required: true, sound_enabled: false, express_mode: 'always', express_windows: [] }, server_time: '' })
+      return json({ server_time: '', clock_suspect: false })
+    }))
+    render(<KioskHomePage />)
+    expect(await screen.findByText('Mode rapide')).toBeInTheDocument()
+    const started = Date.now()
+    camera.qr = 'IPB1.' + 'e'.repeat(32)
+
+    // Pas de compte à rebours : la photo part après 1 s et la lecture reprend aussitôt.
+    expect(await screen.findByText('Bonjour Martin, arrivée enregistrée à 07:58.', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(Date.now() - started).toBeLessThan(3000)
+    expect(screen.getByText('Au suivant : présentez votre badge')).toBeInTheDocument()
+    expect(sent[0].get('photo')).toBeInstanceOf(Blob)
+
+    await userEvent.click(screen.getByRole('button', { name: /Pas moi/ }))
+    expect(await screen.findByText(/signalé aux RH/)).toBeInTheDocument()
+    expect(disputed[0]).toContain(String(sent[0].get('event_uuid')))
+  }, 15000)
 })

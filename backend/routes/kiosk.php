@@ -17,4 +17,5 @@ Route::middleware([AuthenticateDevice::class, 'throttle:kiosk'])->group(function
     Route::post('badges/resolve', [KioskController::class, 'resolveBadge']);
     Route::post('pin/resolve', [KioskController::class, 'resolvePin']);
     Route::post('attendance', [KioskController::class, 'record']);
+    Route::post('attendance/{eventUuid}/dispute', [KioskController::class, 'dispute'])->whereUuid('eventUuid');
 });

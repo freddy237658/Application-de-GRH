@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $gps_enabled
  * @property bool $pin_fallback_enabled
  * @property string $geofence_policy
+ * @property string $express_mode
+ * @property list<string> $express_windows
  * @property int|null $badge_validity_days
  * @property int $offline_queue_limit
  * @property int $offline_queue_warning
@@ -46,6 +48,7 @@ class OrganizationSettings extends Model
             'pin_fallback_enabled' => 'boolean',
             'sound_enabled' => 'boolean',
             'extra' => 'array',
+            'express_windows' => 'array',
         ];
     }
 }

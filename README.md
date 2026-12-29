@@ -136,3 +136,10 @@ En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
 - **Kiosques** › **Zone** : cliquez sur la carte (OpenStreetMap) ou sur « Centrer sur la tablette », puis réglez le rayon (150 m par défaut). La colonne « Zone GPS » indique si la tablette est dans sa zone.
 - **Paramètres** › « Pointage hors de la zone du kiosque » : accepter et signaler (par défaut), refuser, ou ne pas contrôler. Un pointage hors zone est marqué « hors zone » dans le journal et crée l'anomalie « Kiosque hors de sa zone ».
 - La précision annoncée par le GPS est prise en compte : une mesure trop floue n'accuse personne. Sans position, le pointage n'est jamais bloqué (en mode « refuser », il est seulement signalé). Hors ligne, un pointage refusé pour la zone devient un conflit à trancher par les RH.
+
+## Mode rapide (affluence)
+
+- **Paramètres** › « Mode rapide » : aux heures de pointe (par défaut 07:30-08:30 et 16:30-17:30, au fuseau de l'entreprise), toujours, ou jamais.
+- En mode rapide, l'action évidente (arrivée le matin, départ le soir) part dès la lecture du badge, la photo est prise en 1 seconde, et le message reste en bandeau pendant que la caméra lit le badge suivant. Mesuré en essai réel : une personne toutes les 3 secondes environ.
+- Quand l'action n'est pas évidente, ou pour un pointage par code PIN, la tablette laisse choisir comme d'habitude.
+- **Pas moi / annuler** : visible 5 secondes sous le message (accepté par le serveur jusqu'à 30 secondes). Le pointage n'est pas effacé : il est signalé dans Anomalies (« Contesté sur la tablette »), et les RH le corrigent par une régularisation.

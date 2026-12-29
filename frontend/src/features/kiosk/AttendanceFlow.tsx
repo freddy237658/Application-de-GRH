@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Camera, CheckCircle2, CloudOff, Coffee, KeyRound, Loader2, LogIn, LogOut, RotateCcw, ScanLine, XCircle } from 'lucide-react'
+import { Camera, CheckCircle2, CloudOff, Coffee, KeyRound, Loader2, LogIn, LogOut, RotateCcw, ScanLine, Undo2, XCircle, Zap } from 'lucide-react'
 import { ApiError } from '../../services/api/client'
 import { beep, capturePhoto, closeCamera, openCamera, scanFrame } from '../../services/kiosk/camera'
-import { resolveBadge, resolvePin, sendQueued, type EventType, type ResolvedBadge } from '../../services/kiosk/client'
+import { disputeEvent, resolveBadge, resolvePin, sendQueued, type EventType, type ResolvedBadge } from '../../services/kiosk/client'
 import { PinPad } from './PinPad'
+import { isExpressNow, type ExpressMode } from './express'
 import { currentFix, startGps } from '../../services/kiosk/gps'
 import { deferToQueue, enqueue, isNetworkError, OfflineRefusal, QueueFull, recordLocalPresence, resolveOffline, settle } from '../../services/kiosk/offline'
 
@@ -13,6 +14,8 @@ const PHOTO_COUNTDOWN_SECONDS = 2
 const CHOICE_TIMEOUT_MS = 15_000
 const RESULT_MS = 3_500
 const SAME_BADGE_COOLDOWN_MS = 6_000
+/** Mode rapide : le message reste en bandeau pendant que la caméra lit le badge suivant. */
+const EXPRESS_BANNER_MS = 5_000
 
 const actions: Record<EventType, { label: string; icon: typeof LogIn; tone: string }> = {
   arrival: { label: 'Arrivée', icon: LogIn, tone: 'bg-emerald-500 hover:bg-emerald-400 text-emerald-950' },
@@ -46,7 +49,10 @@ type Step =
   | { kind: 'done'; message: string; type: EventType; photoMissing: boolean; queued: boolean }
   | { kind: 'error'; message: string }
 
-export type FlowSettings = { photoRequired: boolean; soundEnabled: boolean; gpsEnabled: boolean; timezone: string; queueLimit: number; pinEnabled?: boolean }
+export type FlowSettings = { photoRequired: boolean; soundEnabled: boolean; gpsEnabled: boolean; timezone: string; queueLimit: number; pinEnabled?: boolean; expressMode?: ExpressMode; expressWindows?: string[] }
+
+/** Dernier pointage, montré en bandeau en mode rapide, avec « Pas moi / annuler ». */
+type Recent = { message: string; uuid: string | null; at: number; photoMissing: boolean; queued: boolean; disputed?: string; disputing?: boolean }
 
 /**
  * Parcours de pointage (cahier §4.3) : lecture du QR, action proposée ou choisie,
@@ -59,6 +65,8 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueCha
   const [step, setStep] = useState<Step>({ kind: 'scan' })
   const [cameraError, setCameraError] = useState<string | null>(null)
   const [countdown, setCountdown] = useState<number | null>(null)
+  const [recent, setRecent] = useState<Recent | null>(null)
+  const express = useCallback(() => isExpressNow(settings.expressMode, settings.expressWindows, settings.timezone), [settings.expressMode, settings.expressWindows, settings.timezone])
 
   const startCamera = useCallback(async () => {
     setCameraError(null)
@@ -127,6 +135,35 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueCha
    * Le pointage est d'abord écrit sur la tablette (§7.1), puis envoyé tout de suite si le réseau répond.
    * Coupure pendant l'envoi : il reste en file et part avec la prochaine synchronisation.
    */
+  /** Fin d'un pointage : écran de confirmation, ou en mode rapide un bandeau et retour immédiat à la lecture. */
+  const finish = useCallback((r: { message: string; type: EventType; photoMissing: boolean; queued: boolean; uuid: string | null }) => {
+    if (express()) {
+      setRecent({ message: r.message, uuid: r.uuid, at: Date.now(), photoMissing: r.photoMissing, queued: r.queued })
+      setStep({ kind: 'scan' })
+    } else {
+      setStep({ kind: 'done', message: r.message, type: r.type, photoMissing: r.photoMissing, queued: r.queued })
+    }
+  }, [express])
+
+  const dispute = useCallback(async () => {
+    const r = recent
+    if (!r?.uuid || r.disputing || r.disputed) return
+    setRecent({ ...r, disputing: true, at: Date.now() })
+    try {
+      const { message } = await disputeEvent(r.uuid)
+      setRecent({ ...r, disputing: false, disputed: message, at: Date.now() })
+    } catch (err) {
+      setRecent({ ...r, disputing: false, disputed: err instanceof ApiError ? err.message : 'Signalement impossible : adressez-vous aux RH.', at: Date.now() })
+    }
+  }, [recent])
+
+  // Le bandeau du mode rapide disparaît seul.
+  useEffect(() => {
+    if (!recent) return
+    const t = setTimeout(() => setRecent(null), Math.max(0, recent.at + EXPRESS_BANNER_MS - Date.now()))
+    return () => clearTimeout(t)
+  }, [recent])
+
   const send = useCallback(async (qr: string, resolved: ResolvedBadge, type: EventType, mode: 'auto' | 'manual', photo: Blob | null, offline: boolean, ticket?: string) => {
     setStep({ kind: 'sending', resolved, type })
     let entry
@@ -142,7 +179,7 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueCha
       if (settings.soundEnabled) beep(true)
       lastBadge.current = { qr, at: Date.now() }
       const at = new Date(entry.occurredAt).toLocaleTimeString('fr-FR', { timeZone: settings.timezone, hour: '2-digit', minute: '2-digit' })
-      setStep({ kind: 'done', message: `${resolved.employee.first_name}, ${savedText[type]} à ${at} sur la tablette.`, type, photoMissing: false, queued: true })
+      finish({ message: `${resolved.employee.first_name}, ${savedText[type]} à ${at} sur la tablette.`, type, photoMissing: false, queued: true, uuid: null })
     }
     if (offline) { await local(); return }
 
@@ -154,7 +191,7 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueCha
       onQueueChanged()
       if (settings.soundEnabled) beep(true)
       lastBadge.current = { qr, at: Date.now() }
-      setStep({ kind: 'done', message: result.message, type, photoMissing: result.event.capture_status === 'missing', queued: false })
+      finish({ message: result.message, type, photoMissing: result.event.capture_status === 'missing', queued: false, uuid: entry.uuid })
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) { onUnauthorized(); return }
       if (isNetworkError(err)) {
@@ -168,14 +205,15 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueCha
       onQueueChanged()
       fail(err)
     }
-  }, [fail, onNetwork, onQueueChanged, onUnauthorized, settings.gpsEnabled, settings.queueLimit, settings.soundEnabled, settings.timezone])
+  }, [fail, finish, onNetwork, onQueueChanged, onUnauthorized, settings.gpsEnabled, settings.queueLimit, settings.soundEnabled, settings.timezone])
 
   const choose = useCallback((qr: string, resolved: ResolvedBadge, offline: boolean, type: EventType, mode: 'auto' | 'manual', ticket?: string) => {
     // Sans badge (code PIN), la photo est la seule preuve d'identité : prise pour chaque pointage.
     const needsPhoto = !!ticket || (settings.photoRequired && (type === 'arrival' || type === 'departure'))
-    if (needsPhoto) setStep({ kind: 'photo', qr, ticket, resolved, offline, type, mode, count: PHOTO_COUNTDOWN_SECONDS })
+    // Mode rapide : photo après 1 s au lieu de 3 (la caméra est déjà ouverte).
+    if (needsPhoto) setStep({ kind: 'photo', qr, ticket, resolved, offline, type, mode, count: express() ? 0 : PHOTO_COUNTDOWN_SECONDS })
     else void send(qr, resolved, type, mode, null, offline, ticket)
-  }, [send, settings.photoRequired])
+  }, [express, send, settings.photoRequired])
 
   /** Matricule + code PIN vérifiés par le serveur (jamais sur la tablette). */
   const checkPin = useCallback(async (employeeNumber: string, pin: string) => {
@@ -197,6 +235,11 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueCha
       const t = setTimeout(() => setStep({ kind: 'scan' }), CHOICE_TIMEOUT_MS)
       return () => clearTimeout(t)
     }
+    // Mode rapide : l'action évidente part tout de suite (le PIN garde sa confirmation).
+    if (!step.ticket && express()) {
+      const t = setTimeout(() => choose(step.qr, step.resolved, step.offline, proposed, 'auto', step.ticket), 0)
+      return () => clearTimeout(t)
+    }
     let left = AUTO_CONFIRM_SECONDS
     const tick = () => {
       setCountdown(left)
@@ -207,7 +250,7 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueCha
     const first = setTimeout(tick, 0)
     const id = setInterval(() => { if (tick()) clearInterval(id) }, 1000)
     return () => { clearTimeout(first); clearInterval(id); setCountdown(null) }
-  }, [step, choose])
+  }, [step, choose, express])
 
   // 3. Photo en direct, après un court compte à rebours.
   useEffect(() => {
@@ -257,8 +300,21 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueCha
       <section className="flex flex-col items-center justify-center rounded-2xl bg-white/5 p-8 text-center ring-1 ring-white/10" aria-live="assertive">
         {step.kind === 'scan' && (
           <>
-            <ScanLine className="mb-4 size-14 text-blue-200" aria-hidden />
-            <p className="text-3xl font-semibold">Présentez votre badge</p>
+            {recent ? (
+              <div className="mb-8 w-full rounded-2xl bg-emerald-500/15 p-5 ring-1 ring-emerald-400/40" data-testid="express-banner">
+                <p className="flex items-center justify-center gap-3 text-2xl font-semibold"><CheckCircle2 className="size-8 shrink-0 text-emerald-400" aria-hidden /> {recent.message}</p>
+                {recent.queued && <p className="mt-2 flex items-center justify-center gap-2 text-amber-100"><CloudOff className="size-5" aria-hidden /> Envoi dès le retour du réseau.</p>}
+                {recent.photoMissing && <p className="mt-2 text-amber-200">Photo non prise : les RH en sont informés.</p>}
+                {recent.disputed ? <p className="mt-3 text-blue-100">{recent.disputed}</p> : recent.uuid && (
+                  <button type="button" onClick={() => void dispute()} disabled={recent.disputing}
+                    className="mt-3 inline-flex items-center gap-2 rounded-lg border border-white/30 px-4 py-2 text-white hover:bg-white/10 disabled:opacity-50">
+                    <Undo2 className="size-4" aria-hidden /> Pas moi / annuler
+                  </button>
+                )}
+              </div>
+            ) : <ScanLine className="mb-4 size-14 text-blue-200" aria-hidden />}
+            <p className="text-3xl font-semibold">{recent ? 'Au suivant : présentez votre badge' : 'Présentez votre badge'}</p>
+            {express() && <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-300/20 px-3 py-1 text-sm text-amber-100"><Zap className="size-4" aria-hidden /> Mode rapide</p>}
             <p className="mt-2 text-lg text-blue-100">Tenez le QR code face à la caméra, à 20 cm environ.</p>
             {settings.pinEnabled && (
               <button type="button" onClick={() => setStep({ kind: 'pin' })}

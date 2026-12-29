@@ -7,6 +7,7 @@ use App\Enums\AttendanceEventType;
 use App\Enums\BadgeStatus;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
+use App\Models\AttendanceAnomaly;
 use App\Models\AttendanceLog;
 use App\Models\Device;
 use App\Models\DeviceSyncBatch;
@@ -32,6 +33,9 @@ use Illuminate\Validation\Rule;
  */
 class KioskController extends Controller
 {
+    /** Délai pour « Pas moi / annuler » sur la tablette après un pointage. */
+    public const DISPUTE_WINDOW_SECONDS = 30;
+
     /** Badges invalides tolérés par minute et par kiosque, avant une pause de 30 s. */
     private const INVALID_BADGES_PER_MINUTE = 10;
 
@@ -88,6 +92,8 @@ class KioskController extends Controller
                 'registry_ttl_hours' => $settings->registry_ttl_hours,
                 'clock_skew_threshold_seconds' => $settings->clock_skew_threshold_seconds,
                 'pin_enabled' => $settings->pin_fallback_enabled,
+                'express_mode' => $settings->express_mode,
+                'express_windows' => $settings->express_windows,
             ],
             'server_time' => now()->toIso8601String(),
             // Après un réenrôlement, la tablette reprend sa numérotation après le dernier pointage reçu.
@@ -538,6 +544,36 @@ class KioskController extends Controller
             'employee_inactive' => 'Employé inactif. Adressez-vous aux RH.',
             default => 'Badge non reconnu.',
         };
+    }
+
+    /**
+     * « Pas moi / annuler » juste après un pointage rapide. Le journal brut ne change jamais :
+     * le pointage est signalé aux RH (anomalie haute), qui le corrigent par une régularisation.
+     */
+    public function dispute(Request $request, string $eventUuid): JsonResponse
+    {
+        $device = $this->device($request);
+        $log = AttendanceLog::withoutGlobalScopes()->where('device_id', $device->id)->where('event_uuid', $eventUuid)->first();
+        if (! $log) {
+            return response()->json(['message' => 'Pointage introuvable.', 'code' => 'not_found'], 404);
+        }
+        $seconds = (int) $log->received_at->diffInSeconds(now());
+        if ($seconds > self::DISPUTE_WINDOW_SECONDS) {
+            return response()->json(['message' => 'Trop tard pour annuler ici : adressez-vous aux RH.', 'code' => 'dispute_expired'], 422);
+        }
+        $anomaly = AttendanceAnomaly::withoutGlobalScopes()->firstOrNew(['attendance_log_id' => $log->id, 'anomaly_type' => 'disputed_on_kiosk']);
+        if (! $anomaly->exists) {
+            $anomaly->forceFill([
+                'organization_id' => $log->organization_id,
+                'employee_id' => $log->employee_id,
+                'work_session_id' => $log->work_session_id,
+                'device_id' => $device->id,
+                'severity' => 'high',
+                'details' => ['seconds_after' => $seconds, 'event_type' => $log->event_type->value],
+            ])->save();
+        }
+
+        return response()->json(['message' => 'C’est noté : ce pointage est signalé aux RH, qui le corrigeront.', 'code' => 'disputed']);
     }
 
     /** @return array<string, mixed> */

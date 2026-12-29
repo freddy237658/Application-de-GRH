@@ -177,6 +177,8 @@ function ReadyScreen({ identity, onRevoked }: { identity: KioskIdentity; onRevok
           timezone,
           queueLimit,
           pinEnabled: (config?.settings.pin_enabled ?? false) && online,
+          expressMode: config?.settings.express_mode,
+          expressWindows: config?.settings.express_windows,
         }}
         onUnauthorized={onRevoked}
         onNetwork={setOnline}

@@ -70,6 +70,8 @@ export type Settings = {
   gps_enabled: boolean
   pin_fallback_enabled?: boolean
   geofence_policy?: 'off' | 'warn' | 'block'
+  express_mode?: 'off' | 'peak' | 'always'
+  express_windows?: string[]
   badge_validity_days: number | null
   open_session_alert_hours: number
   break_on_departure_policy: 'require_close' | 'auto_close'

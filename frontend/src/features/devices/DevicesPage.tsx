@@ -6,6 +6,8 @@ import { Btn, Dialog, ErrorBox, Loading, PageHeader, Table } from '../../compone
 import { ApiError, fieldErrors } from '../../services/api/client'
 import type { Device } from '../../types/hr'
 import { usePairingCode, useDevices, useRevokeDevice, useSaveDevice } from './api'
+import { zoneState } from './zone'
+import { ZoneDialog } from './ZoneDialog'
 
 function lastSeen(value: string | null): string {
   if (!value) return 'jamais'
@@ -23,11 +25,22 @@ function State({ d }: { d: Device }) {
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${style}`}>{label}</span>
 }
 
+function ZoneCell({ d }: { d: Device }) {
+  const z = zoneState(d)
+  return (
+    <>
+      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${z.tone}`}>{z.label}</span>
+      {z.detail && <p className="mt-1 text-xs text-slate-500">{z.detail}</p>}
+    </>
+  )
+}
+
 export function DevicesPage() {
   const devices = useDevices()
   const revoke = useRevokeDevice()
   const [editing, setEditing] = useState<Device | 'new' | null>(null)
   const [pairing, setPairing] = useState<Device | null>(null)
+  const [zoning, setZoning] = useState<Device | null>(null)
 
   const onRevoke = (d: Device) => {
     const queue = d.last_known_queue_size ?? 0
@@ -46,7 +59,7 @@ export function DevicesPage() {
       />
       {revoke.isError && <div className="mb-4"><ErrorBox>{revoke.error instanceof ApiError ? revoke.error.message : 'Révocation impossible.'}</ErrorBox></div>}
       {devices.isPending ? <Loading /> : devices.isError ? <ErrorBox>Impossible de charger les kiosques.</ErrorBox> : (
-        <Table head={['Kiosque', 'État', 'Dernier contact', 'Version', 'File en attente', '']} empty={devices.data.length === 0}>
+        <Table head={['Kiosque', 'État', 'Dernier contact', 'Zone GPS', 'Version', 'File en attente', '']} empty={devices.data.length === 0}>
           {devices.data.map((d) => (
             <tr key={d.id} className="hover:bg-slate-50">
               <td className="px-4 py-3">
@@ -60,6 +73,7 @@ export function DevicesPage() {
                   <p className="text-xs text-amber-700">Horloge décalée de {Math.round(d.last_clock_skew_seconds / 60)} min</p>
                 )}
               </td>
+              <td className="px-4 py-3"><ZoneCell d={d} /></td>
               <td className="px-4 py-3 text-slate-600">{d.app_version ?? '—'}</td>
               <td className="px-4 py-3">{d.last_known_queue_size ?? '—'}</td>
               <td className="space-x-3 px-4 py-3 text-right whitespace-nowrap">
@@ -67,6 +81,7 @@ export function DevicesPage() {
                   <>
                     <button type="button" className="text-brand-700 hover:underline" onClick={() => setPairing(d)}>{d.status === 'pending' ? 'Jumeler' : 'Re-jumeler'}</button>
                     <button type="button" className="text-brand-700 hover:underline" onClick={() => setEditing(d)}>Modifier</button>
+                    <button type="button" className="text-brand-700 hover:underline" onClick={() => setZoning(d)}>Zone</button>
                     <button type="button" className="text-red-700 hover:underline" onClick={() => onRevoke(d)}>Révoquer</button>
                   </>
                 )}
@@ -77,6 +92,7 @@ export function DevicesPage() {
       )}
       {editing && <DeviceForm device={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onCreated={(d) => setPairing(d)} />}
       {pairing && <PairingDialog device={pairing} onClose={() => setPairing(null)} />}
+      {zoning && <ZoneDialog device={zoning} onClose={() => setZoning(null)} />}
     </>
   )
 }

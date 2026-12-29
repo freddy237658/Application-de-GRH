@@ -33,6 +33,7 @@ export function SettingsPage() {
       photo_retention_days: n('photo_retention_days'),
       gps_enabled: f.get('gps_enabled') === 'on',
       pin_fallback_enabled: f.get('pin_fallback_enabled') === 'on',
+      geofence_policy: f.get('geofence_policy') as Settings['geofence_policy'],
       open_session_alert_hours: n('open_session_alert_hours'),
       break_on_departure_policy: f.get('break_on_departure_policy') as Settings['break_on_departure_policy'],
       sound_enabled: f.get('sound_enabled') === 'on',
@@ -78,6 +79,11 @@ export function SettingsPage() {
           </Select>
           <Field label="Conservation des photos (jours)" name="photo_retention_days" type="number" min={1} max={3650} defaultValue={s.photo_retention_days} />
           {check('gps_enabled', 'Enregistrer la position GPS du kiosque')}
+          <Select label="Pointage hors de la zone du kiosque (zone définie dans Kiosques)" name="geofence_policy" defaultValue={s.geofence_policy ?? 'warn'}>
+            <option value="warn">Accepter et signaler aux RH (anomalie « hors zone »)</option>
+            <option value="block">Refuser le pointage (une tablette sans position n’est pas bloquée, mais signalée)</option>
+            <option value="off">Ne pas contrôler la zone</option>
+          </Select>
           {check('sound_enabled', 'Signal sonore au pointage')}
           {check('pin_fallback_enabled', 'Pointage de secours par matricule et code PIN (badge oublié), avec photo obligatoire')}
         </Card>

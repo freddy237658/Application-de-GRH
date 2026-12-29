@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $photo_retention_days
  * @property bool $gps_enabled
  * @property bool $pin_fallback_enabled
+ * @property string $geofence_policy
  * @property int|null $badge_validity_days
  * @property int $offline_queue_limit
  * @property int $offline_queue_warning

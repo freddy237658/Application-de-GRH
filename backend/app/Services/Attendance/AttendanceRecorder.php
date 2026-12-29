@@ -15,6 +15,7 @@ use App\Models\Organization;
 use App\Models\OrganizationSettings;
 use App\Models\WorkSession;
 use App\Services\Schedule\ScheduleResolver;
+use App\Services\Zone\ZoneCheck;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -72,9 +73,11 @@ class AttendanceRecorder
                 $settings = OrganizationSettings::withoutGlobalScopes()->where('organization_id', $organization->id)->firstOrFail();
 
                 $anomalies = [];
+                $zone = ZoneCheck::evaluate($device, $settings, $input->latitude, $input->longitude, $input->gpsAccuracy);
                 try {
                     // Point de sauvegarde : un refus hors ligne annule la transition, puis l'événement est conservé en conflit.
-                    [$session, $captureStatus] = DB::transaction(function () use ($employee, $input, $organization, $settings, &$anomalies) {
+                    [$session, $captureStatus] = DB::transaction(function () use ($employee, $input, $organization, $settings, $zone, &$anomalies) {
+                        $this->checkZone($zone, $settings, $input, $anomalies);
                         $session = $this->applyTransition($employee, $input, $organization, $settings, $anomalies);
 
                         return [$session, $this->captureStatus($input, $settings, $anomalies)];
@@ -116,6 +119,8 @@ class AttendanceRecorder
                     'longitude' => $gps ? $input->longitude : null,
                     'gps_accuracy_m' => $gps ? $input->gpsAccuracy : null,
                     'gps_captured_at' => $gps ? $input->gpsCapturedAt : null,
+                    'zone_status' => $zone['status'] ?? null,
+                    'zone_distance_m' => $zone['distance'] ?? null,
                     'capture_status' => $captureStatus,
                     'processing_status' => 'accepted',
                 ])->save();
@@ -138,6 +143,9 @@ class AttendanceRecorder
                     ])->save();
                 }
 
+                if ($gps) {
+                    $this->rememberDevicePosition($device, $input);
+                }
                 $this->recompute($session, $employee, $organization, $settings);
 
                 return ['status' => 'accepted', 'log' => $log->setRelation('workSession', $session)];
@@ -195,6 +203,8 @@ class AttendanceRecorder
         $serviceDate = $input->occurredAt->setTimezone($organization->timezone)->toDateString();
         $session = WorkSession::withoutGlobalScopes()->where('employee_id', $employeeId)->whereDate('service_date', $serviceDate)->first();
         $keepPhoto = $input->photo !== null && ($input->type->needsPhoto() || $input->identificationMethod === 'pin');
+        $gps = $settings->gps_enabled && $input->latitude !== null && $input->longitude !== null;
+        $zone = ZoneCheck::evaluate($device, $settings, $input->latitude, $input->longitude, $input->gpsAccuracy);
 
         $log = new AttendanceLog;
         $log->forceFill([
@@ -214,6 +224,12 @@ class AttendanceRecorder
             'was_offline' => true,
             'registry_stale' => $input->registryStale,
             'clock_skew_seconds' => $this->skew($input),
+            'latitude' => $gps ? $input->latitude : null,
+            'longitude' => $gps ? $input->longitude : null,
+            'gps_accuracy_m' => $gps ? $input->gpsAccuracy : null,
+            'gps_captured_at' => $gps ? $input->gpsCapturedAt : null,
+            'zone_status' => $zone['status'] ?? null,
+            'zone_distance_m' => $zone['distance'] ?? null,
             'capture_status' => $keepPhoto ? 'captured' : ($input->type->needsPhoto() && $settings->photo_required ? 'missing' : 'not_required'),
             'processing_status' => 'conflict',
             'rejection_reason' => substr($reason, 0, 40),
@@ -389,6 +405,44 @@ class AttendanceRecorder
         }
 
         return $local->toDateString();
+    }
+
+    /**
+     * Politique « warn » : le pointage compte, les RH sont prévenus. Politique « block » : refus si la tablette
+     * est clairement hors zone. Sans position, rien n'est bloqué (cahier §4.6), mais en « block » c'est signalé.
+     *
+     * @param  array{status: string, distance: int|null}|null  $zone
+     * @param  list<array{0: string, 1: string, 2: array<string, mixed>}>  $anomalies
+     */
+    private function checkZone(?array $zone, OrganizationSettings $settings, AttendanceInput $input, array &$anomalies): void
+    {
+        if ($zone === null) {
+            return;
+        }
+        $details = ['distance_m' => $zone['distance'], 'accuracy_m' => $input->gpsAccuracy !== null ? (int) round($input->gpsAccuracy) : null];
+        if ($zone['status'] === 'outside') {
+            if ($settings->geofence_policy === 'block') {
+                throw new AttendanceRefused('out_of_zone', 'Cette tablette n’est pas à son emplacement habituel. Pointage refusé : prévenez les RH.', ['distance_m' => $zone['distance']]);
+            }
+            $anomalies[] = ['out_of_zone', 'medium', $details];
+        } elseif ($zone['status'] === 'no_position' && $settings->geofence_policy === 'block') {
+            $anomalies[] = ['out_of_zone', 'low', ['reason' => 'no_position']];
+        }
+    }
+
+    /** Dernière position connue de la tablette, montrée sur la page Kiosques. */
+    private function rememberDevicePosition(Device $device, AttendanceInput $input): void
+    {
+        $capturedAt = $input->gpsCapturedAt ?? $input->occurredAt;
+        if ($device->last_gps_at !== null && $device->last_gps_at->gte($capturedAt)) {
+            return;
+        }
+        $device->forceFill([
+            'last_latitude' => $input->latitude,
+            'last_longitude' => $input->longitude,
+            'last_gps_accuracy_m' => $input->gpsAccuracy,
+            'last_gps_at' => $capturedAt,
+        ])->saveQuietly();
     }
 
     /** @param list<array{0: string, 1: string, 2: array<string, mixed>}> $anomalies */

@@ -28,3 +28,14 @@ export function useRevokeDevice() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['devices'] }),
   })
 }
+
+export type ZoneInput = { latitude: number; longitude: number; radius_m: number }
+
+export function useDeviceZone(id: string) {
+  const client = useQueryClient()
+  const done = () => client.invalidateQueries({ queryKey: ['devices'] })
+  return {
+    save: useMutation({ mutationFn: (input: ZoneInput) => put<{ data: Device }>(`/admin/devices/${id}/zone`, input), onSuccess: done }),
+    remove: useMutation({ mutationFn: () => api<{ data: Device }>(`/admin/devices/${id}/zone`, { method: 'DELETE' }), onSuccess: done }),
+  }
+}

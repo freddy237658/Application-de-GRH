@@ -69,6 +69,7 @@ export type Settings = {
   photo_retention_days: number
   gps_enabled: boolean
   pin_fallback_enabled?: boolean
+  geofence_policy?: 'off' | 'warn' | 'block'
   badge_validity_days: number | null
   open_session_alert_hours: number
   break_on_departure_policy: 'require_close' | 'auto_close'
@@ -113,4 +114,9 @@ export type Device = {
   paired_at: string | null
   revoked_at: string | null
   created_at: string | null
+  zone?: { latitude: number; longitude: number; radius_m: number } | null
+  last_position?: {
+    latitude: number; longitude: number; accuracy_m: number | null; at: string | null
+    zone_status: { status: 'inside' | 'outside' | 'imprecise' | 'no_position'; distance: number | null } | null
+  } | null
 }

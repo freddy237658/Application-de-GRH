@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Camera, CheckCircle2, CloudOff, Coffee, KeyRound, Loader2, LogIn, LogOut, RotateCcw, ScanLine, XCircle } from 'lucide-react'
 import { ApiError } from '../../services/api/client'
 import { beep, capturePhoto, closeCamera, openCamera, scanFrame } from '../../services/kiosk/camera'
-import { resolveBadge, resolvePin, sendQueued, type EventType, type GpsFix, type ResolvedBadge } from '../../services/kiosk/client'
+import { resolveBadge, resolvePin, sendQueued, type EventType, type ResolvedBadge } from '../../services/kiosk/client'
 import { PinPad } from './PinPad'
+import { currentFix, startGps } from '../../services/kiosk/gps'
 import { deferToQueue, enqueue, isNetworkError, OfflineRefusal, QueueFull, recordLocalPresence, resolveOffline, settle } from '../../services/kiosk/offline'
 
 const SCAN_EVERY_MS = 250
@@ -55,7 +56,6 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueCha
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | null>(null)
   const lastBadge = useRef<{ qr: string; at: number } | null>(null)
-  const gps = useRef<GpsFix | null>(null)
   const [step, setStep] = useState<Step>({ kind: 'scan' })
   const [cameraError, setCameraError] = useState<string | null>(null)
   const [countdown, setCountdown] = useState<number | null>(null)
@@ -75,18 +75,8 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueCha
     return () => { clearTimeout(timer); closeCamera(stream.current) }
   }, [startCamera])
 
-  // Position du kiosque en meilleur effort, rafraîchie toutes les 5 minutes.
-  useEffect(() => {
-    if (!settings.gpsEnabled || !('geolocation' in navigator)) return
-    const read = () => navigator.geolocation.getCurrentPosition(
-      (p) => { gps.current = { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy, capturedAt: new Date(p.timestamp).toISOString() } },
-      () => undefined,
-      { maximumAge: 5 * 60_000, timeout: 10_000 },
-    )
-    read()
-    const id = setInterval(read, 5 * 60_000)
-    return () => clearInterval(id)
-  }, [settings.gpsEnabled])
+  // Position du kiosque en meilleur effort (GPS de la tablette si elle en a un), suivie en continu.
+  useEffect(() => (settings.gpsEnabled ? startGps() : undefined), [settings.gpsEnabled])
 
   const fail = useCallback((err: unknown) => {
     if (err instanceof ApiError && err.status === 401) { onUnauthorized(); return }
@@ -141,7 +131,7 @@ export function AttendanceFlow({ settings, onUnauthorized, onNetwork, onQueueCha
     setStep({ kind: 'sending', resolved, type })
     let entry
     try {
-      entry = await enqueue({ qr, pinTicket: ticket ?? null, employeeId: resolved.employee.id, type, selectionMode: mode, photo, gps: settings.gpsEnabled ? gps.current : null, employeeName: resolved.employee.name, offline, limit: settings.queueLimit })
+      entry = await enqueue({ qr, pinTicket: ticket ?? null, employeeId: resolved.employee.id, type, selectionMode: mode, photo, gps: settings.gpsEnabled ? currentFix() : null, employeeName: resolved.employee.name, offline, limit: settings.queueLimit })
     } catch (err) {
       fail(err)
       return

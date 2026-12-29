@@ -59,6 +59,30 @@ class DeviceController extends Controller
         return new DeviceResource($device);
     }
 
+    /** Zone du kiosque : centre (carte ou dernière position de la tablette) et rayon en mètres. */
+    public function zone(Request $request, Device $device): DeviceResource
+    {
+        $data = $request->validate([
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'radius_m' => ['required', 'integer', 'between:20,5000'],
+        ]);
+        $before = $device->only(['zone_latitude', 'zone_longitude', 'zone_radius_m']);
+        $device->forceFill(['zone_latitude' => round((float) $data['latitude'], 6), 'zone_longitude' => round((float) $data['longitude'], 6), 'zone_radius_m' => (int) $data['radius_m']])->save();
+        $this->audit->log('device.zone_set', $device, before: $before, after: $data);
+
+        return new DeviceResource($device->refresh());
+    }
+
+    public function removeZone(Device $device): DeviceResource
+    {
+        $before = $device->only(['zone_latitude', 'zone_longitude', 'zone_radius_m']);
+        $device->forceFill(['zone_latitude' => null, 'zone_longitude' => null, 'zone_radius_m' => null])->save();
+        $this->audit->log('device.zone_removed', $device, before: $before);
+
+        return new DeviceResource($device->refresh());
+    }
+
     public function pairingCode(Request $request, Device $device, CreatePairingCodeAction $create): JsonResponse
     {
         $result = $create->execute($device, $this->actor($request));

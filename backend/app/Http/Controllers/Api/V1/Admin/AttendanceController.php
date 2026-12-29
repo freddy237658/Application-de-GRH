@@ -115,6 +115,7 @@ class AttendanceController extends Controller
                 'has_photo' => $l->photo?->status === 'stored',
                 'was_offline' => $l->was_offline,
                 'identification' => $l->identification_method,
+                'zone' => $l->zone_status !== null ? ['status' => $l->zone_status, 'distance_m' => $l->zone_distance_m] : null,
                 'received_at' => $l->received_at->toIso8601String(),
                 'processing_status' => $l->processing_status,
                 'late_minutes' => $l->event_type === AttendanceEventType::Arrival && $l->workSession !== null && $l->workSession->late_over_tolerance_minutes > 0 ? $l->workSession->late_minutes : null,

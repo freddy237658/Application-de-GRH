@@ -35,6 +35,8 @@ use Illuminate\Support\Carbon;
  * @property string $processing_status
  * @property string|null $rejection_reason
  * @property string $identification_method
+ * @property string|null $zone_status
+ * @property int|null $zone_distance_m
  * @property int|null $sync_batch_id
  * @property-read Employee $employee
  * @property-read Device $device

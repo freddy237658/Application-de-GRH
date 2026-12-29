@@ -48,6 +48,7 @@ class AttendanceAnomaly extends Model
         'off_schedule' => 'Hors horaire',
         'invalid_attempts' => 'Tentatives invalides',
         'pin_punch' => 'Pointage par code PIN',
+        'out_of_zone' => 'Kiosque hors de sa zone',
     ];
 
     public const STATUSES = ['open' => 'À traiter', 'in_progress' => 'En cours', 'resolved' => 'Résolue', 'ignored' => 'Ignorée'];

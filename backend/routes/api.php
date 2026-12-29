@@ -95,6 +95,8 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('devices', DeviceController::class)->except('destroy');
         Route::post('devices/{device}/pairing-code', [DeviceController::class, 'pairingCode']);
         Route::post('devices/{device}/revoke', [DeviceController::class, 'revoke']);
+        Route::put('devices/{device}/zone', [DeviceController::class, 'zone']);
+        Route::delete('devices/{device}/zone', [DeviceController::class, 'removeZone']);
 
         Route::get('attendance/presence', [AttendanceController::class, 'presence']);
         Route::get('attendance/logs', [AttendanceController::class, 'logs']);

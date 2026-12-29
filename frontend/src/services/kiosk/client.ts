@@ -1,4 +1,5 @@
 import { ApiError } from '../api/client'
+import { currentFix } from './gps'
 import { getMeta, kioskDb, setMeta, type EventType, type OutboxEntry, type PresenceEntry, type RefusedEntry, type RegistryEntry } from './db'
 
 // Client de l'API kiosque : jeton d'appareil en en-tête, jamais de cookie de session.
@@ -69,7 +70,9 @@ async function rememberClock(serverTime: string): Promise<void> {
 }
 
 export async function sendHeartbeat(queueSize: number): Promise<{ server_time: string; clock_suspect: boolean }> {
-  const r = await call<{ server_time: string; clock_suspect: boolean }>('/heartbeat', { method: 'POST', body: JSON.stringify({ app_version: KIOSK_APP_VERSION, queue_size: queueSize, device_time: new Date().toISOString() }) }, await token())
+  const fix = currentFix()
+  const position = fix ? { latitude: Number(fix.latitude.toFixed(6)), longitude: Number(fix.longitude.toFixed(6)), gps_accuracy_m: Number(fix.accuracy.toFixed(2)), gps_captured_at: fix.capturedAt } : {}
+  const r = await call<{ server_time: string; clock_suspect: boolean }>('/heartbeat', { method: 'POST', body: JSON.stringify({ app_version: KIOSK_APP_VERSION, queue_size: queueSize, device_time: new Date().toISOString(), ...position }) }, await token())
   await rememberClock(r.server_time)
   return r
 }

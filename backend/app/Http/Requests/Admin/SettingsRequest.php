@@ -20,6 +20,7 @@ class SettingsRequest extends FormRequest
             'photo_retention_days' => ['sometimes', 'integer', 'between:1,3650'],
             'gps_enabled' => ['sometimes', 'boolean'],
             'pin_fallback_enabled' => ['sometimes', 'boolean'],
+            'geofence_policy' => ['sometimes', 'in:off,warn,block'],
             'badge_validity_days' => ['sometimes', 'nullable', 'integer', 'between:1,3650'],
             'open_session_alert_hours' => ['sometimes', 'integer', 'between:1,48'],
             'break_on_departure_policy' => ['sometimes', 'in:require_close,auto_close'],

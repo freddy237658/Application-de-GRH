@@ -22,6 +22,13 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_seen_at
  * @property int|null $last_known_queue_size
  * @property int|null $last_clock_skew_seconds
+ * @property string|null $zone_latitude
+ * @property string|null $zone_longitude
+ * @property int|null $zone_radius_m
+ * @property string|null $last_latitude
+ * @property string|null $last_longitude
+ * @property string|null $last_gps_accuracy_m
+ * @property Carbon|null $last_gps_at
  * @property Carbon|null $paired_at
  * @property Carbon|null $revoked_at
  * @property int|null $revoked_by
@@ -50,7 +57,14 @@ class Device extends Model
             'last_seen_at' => 'datetime',
             'paired_at' => 'datetime',
             'revoked_at' => 'datetime',
+            'last_gps_at' => 'datetime',
+            'zone_radius_m' => 'integer',
         ];
+    }
+
+    public function hasZone(): bool
+    {
+        return $this->zone_latitude !== null && $this->zone_longitude !== null && $this->zone_radius_m !== null;
     }
 
     public function isOnline(): bool

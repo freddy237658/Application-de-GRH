@@ -99,6 +99,7 @@ class SessionController extends Controller
                     'capture_status' => $e['log']?->capture_status,
                     'was_offline' => $e['log']->was_offline ?? false,
                     'identification' => $e['log']->identification_method ?? null,
+                    'zone' => isset($e['log']->zone_status) ? ['status' => $e['log']->zone_status, 'distance_m' => $e['log']->zone_distance_m] : null,
                     'has_photo' => $e['log']?->photo?->status === 'stored',
                     'original_time' => $e['original_time']?->toIso8601String(),
                     'adjustment' => $e['adjustment'] ? [

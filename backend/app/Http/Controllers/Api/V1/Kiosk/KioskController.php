@@ -101,11 +101,28 @@ class KioskController extends Controller
             'app_version' => ['nullable', 'string', 'max:20'],
             'queue_size' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'device_time' => ['nullable', 'date'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'gps_accuracy_m' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'gps_captured_at' => ['nullable', 'date'],
         ]);
 
         $device = $this->device($request);
+        $settings = OrganizationSettings::query()->first();
+        if (isset($data['latitude'], $data['longitude']) && $settings?->gps_enabled) {
+            // Une mesure datée dans le futur (horloge de la tablette) est ramenée à l'heure du serveur.
+            $capturedAt = isset($data['gps_captured_at']) ? Carbon::parse($data['gps_captured_at'])->min(now()) : now();
+            if ($device->last_gps_at === null || $device->last_gps_at->lt($capturedAt)) {
+                $device->forceFill([
+                    'last_latitude' => $data['latitude'],
+                    'last_longitude' => $data['longitude'],
+                    'last_gps_accuracy_m' => $data['gps_accuracy_m'] ?? null,
+                    'last_gps_at' => $capturedAt,
+                ]);
+            }
+        }
         $skew = isset($data['device_time']) ? (int) round(Carbon::parse($data['device_time'])->diffInSeconds(now(), false) * -1) : null;
-        $threshold = (int) OrganizationSettings::query()->value('clock_skew_threshold_seconds');
+        $threshold = (int) $settings?->clock_skew_threshold_seconds;
 
         $device->forceFill([
             'last_seen_at' => now(),

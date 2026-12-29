@@ -129,3 +129,10 @@ En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
 - 5 codes faux bloquent le code 15 minutes. Le message ne dit jamais si le matricule existe.
 - En ligne seulement : les codes ne quittent jamais le serveur.
 - Désactivable dans **Paramètres** (« Pointage de secours par matricule et code PIN »).
+
+## Zone GPS des kiosques
+
+- La position enregistrée est celle de la **tablette**, pas de l'employé. Sur la tablette, autorisez la localisation pour le navigateur (le site doit être en HTTPS). La position est suivie en continu, avec le GPS si la tablette en a un, et envoyée aussi au signal de vie toutes les minutes.
+- **Kiosques** › **Zone** : cliquez sur la carte (OpenStreetMap) ou sur « Centrer sur la tablette », puis réglez le rayon (150 m par défaut). La colonne « Zone GPS » indique si la tablette est dans sa zone.
+- **Paramètres** › « Pointage hors de la zone du kiosque » : accepter et signaler (par défaut), refuser, ou ne pas contrôler. Un pointage hors zone est marqué « hors zone » dans le journal et crée l'anomalie « Kiosque hors de sa zone ».
+- La précision annoncée par le GPS est prise en compte : une mesure trop floue n'accuse personne. Sans position, le pointage n'est jamais bloqué (en mode « refuser », il est seulement signalé). Hors ligne, un pointage refusé pour la zone devient un conflit à trancher par les RH.

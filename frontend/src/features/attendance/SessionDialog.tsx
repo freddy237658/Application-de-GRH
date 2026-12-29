@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { distanceLabel } from '../devices/zone'
 import { Camera, CameraOff, Pencil, Plus } from 'lucide-react'
 import { Field } from '../../components/ui/Field'
 import { Btn, Dialog, ErrorBox, Loading, Select, TextArea } from '../../components/ui/kit'
@@ -41,6 +42,7 @@ export function SessionDialog({ id, onClose }: { id: string; onClose: () => void
                     <div>
                       <p className="font-medium text-slate-900">
                         <span className="tabular-nums">{formatTime(e.time)}</span> · {e.type_label}
+                        {e.zone?.status === 'outside' && <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-800">hors zone{e.zone.distance_m !== null ? ` · ${distanceLabel(e.zone.distance_m)}` : ''}</span>}
                         {e.identification === 'pin' && <span className="ml-2 rounded bg-violet-50 px-1.5 py-0.5 text-xs text-violet-800">code PIN</span>}
                         {e.was_offline && <span className="ml-2 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800">hors ligne{e.received_at ? ` · reçu à ${formatTime(e.received_at)}` : ''}</span>}
                         {e.source === 'adjustment' && <span className="ml-2 rounded bg-violet-50 px-1.5 py-0.5 text-xs text-violet-800">ajouté par les RH</span>}

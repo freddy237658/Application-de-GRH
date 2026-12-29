@@ -143,3 +143,10 @@ En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
 - En mode rapide, l'action évidente (arrivée le matin, départ le soir) part dès la lecture du badge, la photo est prise en 1 seconde, et le message reste en bandeau pendant que la caméra lit le badge suivant. Mesuré en essai réel : une personne toutes les 3 secondes environ.
 - Quand l'action n'est pas évidente, ou pour un pointage par code PIN, la tablette laisse choisir comme d'habitude.
 - **Pas moi / annuler** : visible 5 secondes sous le message (accepté par le serveur jusqu'à 30 secondes). Le pointage n'est pas effacé : il est signalé dans Anomalies (« Contesté sur la tablette »), et les RH le corrigent par une régularisation.
+
+## Application installable sur PC (PWA desktop)
+
+- Deux applications sur le même site : **INNOVPOINTAGE** (administration, fenêtre normale, départ sur `/admin`) et **Pointage** (tablette, plein écran, départ sur `/kiosk`, manifeste `public/kiosk.webmanifest`).
+- Sur PC avec Chrome ou Edge : bouton **Installer l'application** en bas du menu de l'administration (ou icône d'installation dans la barre d'adresse). L'application obtient une icône sur le bureau et dans le menu Démarrer, une fenêtre sans barre d'adresse, et des raccourcis (clic droit sur l'icône) : Présence en direct, Pointages, Anomalies, Employés.
+- Mises à jour automatiques : la nouvelle version est chargée au lancement suivant. Aucune donnée n'est copiée sur le PC (seuls les écrans sont en cache) ; un bandeau prévient quand le PC est hors connexion.
+- Condition : site servi en HTTPS (ou `localhost` en développement). Pour essayer : `npm run build && npm run preview`, puis `http://localhost:4173/admin`.

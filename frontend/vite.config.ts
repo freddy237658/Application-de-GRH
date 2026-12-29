@@ -14,26 +14,34 @@ export default defineConfig({
     // jamais les réponses de l'API (les pointages passent par la file Dexie).
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'kiosk.webmanifest'],
+      // Application d'administration installable sur PC (Chrome, Edge) ; la tablette a son propre
+      // manifeste (public/kiosk.webmanifest), choisi par src/pwa/install.ts sur les pages /kiosk.
       manifest: {
-        name: 'INNOVPOINTAGE · Kiosque',
-        short_name: 'Pointage',
-        description: 'Pointage par badge QR sur tablette partagée.',
+        id: '/admin',
+        name: 'INNOVPOINTAGE',
+        short_name: 'INNOVPOINTAGE',
+        description: 'Gestion des présences : pointages, retards, anomalies, employés et kiosques.',
         lang: 'fr',
-        start_url: '/kiosk',
+        start_url: '/admin',
         scope: '/',
-        display: 'fullscreen',
-        orientation: 'landscape',
-        background_color: '#0f3a6e',
+        display: 'standalone',
+        background_color: '#f8fafc',
         theme_color: '#0f3a6e',
         icons: [
           { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
           { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        shortcuts: [
+          { name: 'Présence en direct', url: '/admin/presence', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
+          { name: 'Pointages', url: '/admin/attendance', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
+          { name: 'Anomalies', url: '/admin/anomalies', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
+          { name: 'Employés', url: '/admin/employees', icons: [{ src: '/pwa-192.png', sizes: '192x192' }] },
+        ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/sanctum\//, /^\/up$/],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,

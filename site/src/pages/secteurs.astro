@@ -1,0 +1,45 @@
+---
+import Page from '../layouts/Page.astro';
+import Appel from '../components/Appel.astro';
+import Coche from '../components/Coche.astro';
+import { secteurs } from '../data/secteurs';
+---
+<Page titre="Secteurs, INNOVPOINTAGE" description="Entreprises, réseaux d’agences, écoles, hôtels et restaurants, chantiers, cliniques : ce que le pointage par badge QR change dans chaque métier.">
+  <section class="bande bande--bleue bande--tete">
+    <div class="cadre pile" style="--ecart:22px">
+      <h1>Partout où une équipe commence à l’heure</h1>
+      <p class="texte chapo">Le problème change d’un métier à l’autre. La réponse tient toujours dans une tablette et un badge.</p>
+      <nav aria-label="Secteurs">{secteurs.map((s) => <a class="bouton bouton--onglet" href={`#${s.id}`}>{s.nom}</a>)}</nav>
+    </div>
+  </section>
+
+  {secteurs.map((s) => (
+    <section class="secteur" id={s.id}>
+      <div class="cadre">
+        <img class="illustration" src={s.image} alt={s.alt} width="960" height="640" loading="lazy" />
+        <div class="pile">
+          <h2>{s.nom}</h2>
+          <p class="texte chapo">{s.situation}</p>
+          <ul class="coches">{s.points.map((p) => <li><Coche /><strong>{p}</strong></li>)}</ul>
+        </div>
+      </div>
+    </section>
+  ))}
+
+  <Appel titre="Votre métier n’est pas dans la liste ?" texte="Si vos équipes ont un horaire et une entrée, INNOVPOINTAGE peut les suivre. Parlons-en." />
+</Page>
+
+<style>
+  nav { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 8px; }
+  nav a { min-height: 46px; padding: 0 18px; font-size: 16px; }
+  .secteur { padding: clamp(40px, 4.4vw, 64px) var(--marge); }
+  .secteur:nth-of-type(odd) { background: var(--bleu-pale); }
+  .cadre { display: flex; flex-direction: column; gap: 32px 72px; }
+  .coches strong { font-weight: 600; }
+  @media (min-width: 820px) {
+    .secteur .cadre { flex-direction: row; align-items: center; }
+    .secteur:nth-of-type(odd) .cadre { flex-direction: row-reverse; }
+    .secteur img { flex: 1.25; min-width: 0; }
+    .secteur .pile { flex: 1; min-width: 0; }
+  }
+</style>

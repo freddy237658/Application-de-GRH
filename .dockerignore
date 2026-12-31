@@ -1,6 +1,8 @@
 .git
 **/node_modules
 frontend/dist
+site/dist
+site/.astro
 backend/vendor
 backend/.env
 backend/.env.*

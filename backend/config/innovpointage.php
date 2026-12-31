@@ -20,6 +20,12 @@ return [
     */
     'badge_secret' => env('INNOV_BADGE_SECRET'),
 
+    /*
+    | Site vitrine : adresse qui reçoit les demandes de démonstration.
+    | Vide : les superadministrateurs INNOVTECH actifs les reçoivent.
+    */
+    'contact_email' => env('INNOV_CONTACT_EMAIL'),
+
     // Kiosques : durée de validité du code de jumelage.
     'pairing_code_ttl_minutes' => (int) env('INNOV_PAIRING_CODE_TTL_MINUTES', 5),
 ];

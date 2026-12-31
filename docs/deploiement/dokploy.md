@@ -85,3 +85,18 @@ su -s /bin/bash www-data -c "php artisan innov:mail:test votre@email"
   Les migrations sont jouées automatiquement au démarrage de `innov-web`.
 - Volumes nommés : `innov-db` (base), `innov-storage` (photos, PDF), `innov-redis`.
   Programmer une sauvegarde de `innov-db` et `innov-storage` dans Dokploy › Volume Backups.
+
+## 8. Site vitrine
+
+Le site est le service `innov-site` du même `docker-compose.dokploy.yml` : il est construit avec
+l'application au prochain **Deploy**. Il reste invisible tant qu'aucun domaine ne pointe vers lui.
+
+1. **DNS** : enregistrement **A** de l'adresse choisie (ex. `innovpointage`) → adresse IP du VPS.
+2. **Environment** : ajouter `SITE_DOMAIN=innovpointage.lenuxwood.com` (l'adresse choisie, sans `https://`).
+   Facultatif : `INNOV_CONTACT_EMAIL=contact@exemple.cm` pour recevoir les demandes de démonstration
+   ailleurs que chez les superadministrateurs.
+3. **Domains** › **Add Domain** : Host = la même adresse, Path `/`, Service `innov-site`,
+   Container Port `80`, HTTPS activé, Certificate **Let's Encrypt**.
+4. **Deploy**, puis envoyer une demande de démonstration depuis le site pour vérifier l'e-mail.
+
+Coordonnées et présentation d'INNOVTECH : `site/src/config.ts`, puis **Deploy**.

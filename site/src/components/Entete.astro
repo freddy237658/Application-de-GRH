@@ -1,0 +1,41 @@
+---
+import { applicationUrl } from '../config';
+
+const page = Astro.url.pathname;
+const liens = [
+  { href: '/demonstration/', texte: 'Démonstration' },
+  { href: '/secteurs/', texte: 'Secteurs' },
+  { href: '/innovtech/', texte: 'INNOVTECH' },
+];
+---
+<header>
+  <div class="cadre contenu">
+    <a class="marque" href="/">
+      <img src="/favicon.svg" alt="" width="38" height="38" />
+      <span><strong>INNOVPOINTAGE</strong><small>un produit INNOVTECH</small></span>
+    </a>
+    <nav aria-label="Navigation principale">
+      {liens.map((l) => <a href={l.href} aria-current={page === l.href ? 'page' : undefined}>{l.texte}</a>)}
+    </nav>
+    <a class="connexion" href={applicationUrl}>Se connecter</a>
+  </div>
+</header>
+
+<style>
+  header { padding-inline: var(--marge); background: #fff; }
+  .contenu { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding-block: 14px; }
+  .marque { display: flex; align-items: center; gap: 12px; margin-right: auto; color: var(--nuit); text-decoration: none; }
+  .marque span { display: flex; flex-direction: column; gap: 2px; }
+  .marque strong { font-stretch: 125%; font-weight: 800; font-size: 18px; line-height: 1; letter-spacing: -0.01em; }
+  .marque small { font-size: 13px; line-height: 1.2; color: var(--discret); }
+  nav { display: flex; gap: 28px; }
+  nav a, .connexion { padding: 12px 0; font-size: 16px; font-weight: 600; line-height: 1.4; text-decoration: none; }
+  nav a { color: var(--nuit); text-decoration-thickness: 3px; text-underline-offset: 8px; }
+  nav a:hover, nav a[aria-current], .connexion:hover { text-decoration-line: underline; }
+  .connexion:hover { text-decoration-thickness: 3px; text-underline-offset: 8px; }
+  @media (max-width: 720px) {
+    .contenu { column-gap: 12px; }
+    .marque strong { font-size: clamp(13px, 4vw, 18px); }
+    nav { order: 3; flex-basis: 100%; justify-content: flex-start; gap: clamp(14px, 7vw, 28px); }
+  }
+</style>

@@ -6,6 +6,7 @@ Plateforme de gestion des présences et du pointage du personnel par badge QR, �
 | --- | --- |
 | `backend/` | API Laravel 13 (PHP 8.4), routes sous `/api/v1` |
 | `frontend/` | Application React + TypeScript : administration (`/admin`) et kiosque PWA (`/kiosk`) |
+| `site/` | Site vitrine (Astro, pages statiques) |
 | `infrastructure/` | Images Docker et configuration Nginx |
 | `docs/` | Conception (schéma de la base), API, installation, procédures |
 | `scripts/` | Installation et tests |
@@ -24,6 +25,7 @@ docker compose up -d    # les fois suivantes
 | --- | --- |
 | Administration | http://localhost:5173/admin |
 | Kiosque | http://localhost:5173/kiosk |
+| Site vitrine | http://localhost:4321 |
 | API | http://localhost:8000/api/v1/health |
 | E-mails de test (Mailpit) | http://localhost:8025 |
 
@@ -150,6 +152,13 @@ En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
 - Sur PC avec Chrome ou Edge : bouton **Installer l'application** en bas du menu de l'administration (ou icône d'installation dans la barre d'adresse). L'application obtient une icône sur le bureau et dans le menu Démarrer, une fenêtre sans barre d'adresse, et des raccourcis (clic droit sur l'icône) : Présence en direct, Pointages, Anomalies, Employés.
 - Mises à jour automatiques : la nouvelle version est chargée au lancement suivant. Aucune donnée n'est copiée sur le PC (seuls les écrans sont en cache) ; un bandeau prévient quand le PC est hors connexion.
 - Condition : site servi en HTTPS (ou `localhost` en développement). Pour essayer : `npm run build && npm run preview`, puis `http://localhost:4173/admin`.
+
+## Site vitrine
+
+- Dossier `site/` : pages `/`, `/demonstration/`, `/secteurs/`, `/innovtech/`. Textes et exemples dans `site/src/data/`.
+- **Téléphone, WhatsApp, e-mail, adresse et présentation d'INNOVTECH** : `site/src/config.ts`. Une valeur vide n'est pas affichée.
+- Le formulaire « Demander une démonstration » envoie un e-mail à `INNOV_CONTACT_EMAIL`, ou aux superadministrateurs actifs si la variable est vide. Rien n'est gardé en base ; 5 demandes par heure et par adresse IP.
+- Mise en ligne : [docs/deploiement/dokploy.md](docs/deploiement/dokploy.md), section 8.
 
 ## Mise en production
 

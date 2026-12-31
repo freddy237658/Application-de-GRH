@@ -8,6 +8,7 @@ Langue : l'utilisateur écrit en français. Interface, messages d'erreur, commit
 
 - Backend `backend/` : Laravel 13, PHP 8.4, Sanctum en mode session SPA (cookie + CSRF), PostgreSQL 16, Redis 7 (sessions, cache, files d'attente).
 - Frontend `frontend/` : React 19, Vite 8, TypeScript, Tailwind 4, TanStack Query, React Router, react-hook-form + zod, lucide-react, dexie (hors ligne), @zxing/browser (lecture QR), Vitest + Testing Library, oxlint.
+- Site vitrine `site/` : Astro 7 (pages statiques, scripts TypeScript sans framework), polices Fontsource.
 - Docker Compose : `app` (artisan serve :8000), `queue`, `frontend` (Vite :5173, proxy /api et /sanctum vers app), `postgres`, `redis`, `mailpit` (:8025).
 - Développement sous Windows via WSL 2 (Ubuntu) + Docker Desktop : voir `docs/installation/environnement-local-windows.md`.
 
@@ -23,6 +24,7 @@ docker compose exec app vendor/bin/phpstan analyse
 docker compose exec app php artisan migrate:fresh --seed
 docker compose exec frontend npm test       # tests frontend
 docker compose exec frontend npm run lint
+docker compose exec site npm run build       # site vitrine, http://localhost:4321
 docker compose exec frontend npm run build  # inclut la vérification TypeScript
 ```
 
@@ -70,6 +72,7 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
 - **Production :** `docs/deploiement/vps-ubuntu.md`, `scripts/serveur/installer-vps.sh` (root, idempotent) et `deployer.sh` (utilisateur innov), `infrastructure/nginx|php|supervisor/`, `backend/.env.production.example`. E-mails : `MAIL_MAILER=resend` (paquet `resend/resend-php`), test : `php artisan innov:mail:test <email>`. Superadministrateur : `php artisan innov:operator:create <email> "<nom>"`.
   - Dokploy : `docker-compose.dokploy.yml` + `infrastructure/docker/production/` (image unique PHP 8.4-FPM Alpine + Nginx, rôles web/queue/scheduler). Les valeurs fixes sont dans le compose ; Dokploy ne fournit que DOMAIN, APP_KEY, INNOV_BADGE_SECRET, DB_PASSWORD, RESEND_API_KEY et ADMIN_*. `innov:operator:ensure` (au démarrage de web) crée le superadmin depuis ADMIN_* une seule fois. Guide : `docs/deploiement/dokploy.md`.
   - Kiosque : `POST /kiosk/badges/resolve` renvoie l'état de présence et l'action proposée ; `POST /kiosk/attendance` (multipart) enregistre. Front : `features/kiosk/AttendanceFlow.tsx`, caméra et ZXing dans `services/kiosk/camera.ts`.
+- **Site vitrine :** textes dans `site/src/data`, coordonnées dans `site/src/config.ts` (vide = non affiché), jetons de style dans `site/src/styles/global.css`. Formulaire : `/api/demande` (relais Nginx ou proxy Vite) → `POST /api/v1/site/demo-requests` → notification `DemoRequested` en file, sans stockage. CSP sans script en ligne. Production : service `innov-site`, `SITE_DOMAIN`. Maquettes validées le 31 déc. 2026.
 - **Traductions :** `lang/fr/*.php` (sans elles, l'API renvoyait « validation.required »).
 - **Valeurs par défaut :** Africa/Douala, lundi à vendredi 08:00-17:00, tolérance 10 min, rétention photo 90 jours, file hors ligne 100 (alerte à 80), registre kiosque 24 h, code de jumelage 5 min.
 
@@ -92,6 +95,7 @@ Application : http://localhost:5173. Comptes de démo (mot de passe `Demo2026!po
 - [x] Zone GPS par kiosque avec politique avertir / refuser (branche `zone-gps`).
 - [x] Mode rapide aux heures de pointe, avec « Pas moi » (branche `mode-rapide`).
 - [x] Administration installable sur PC (PWA desktop, branche `pwa-desktop`).
+- [x] Site vitrine INNOVPOINTAGE (dossier `site/`).
 - [ ] Prochain lot : L6 rapports et alertes.
 - [ ] L6 rapports et alertes.
 - [ ] L7 recette (pilote le 22 mars 2027).

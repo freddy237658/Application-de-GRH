@@ -1,0 +1,17 @@
+---
+interface Props { titre: string; texte: string }
+const { titre, texte } = Astro.props;
+---
+<section>
+  <div class="cadre contenu">
+    <div class="pile" style="--ecart:14px"><h2>{titre}</h2><p>{texte}</p></div>
+    <a class="bouton" href="/innovtech/#contact">Demander une démonstration</a>
+  </div>
+</section>
+
+<style>
+  section { padding: clamp(42px, 6vw, 88px) var(--marge); background: var(--ambre); }
+  .contenu { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px 48px; }
+  .pile { flex: 1 1 320px; }
+  p { max-width: 60ch; }
+</style>

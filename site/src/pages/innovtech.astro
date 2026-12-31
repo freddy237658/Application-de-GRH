@@ -1,0 +1,92 @@
+---
+import Page from '../layouts/Page.astro';
+import Coche from '../components/Coche.astro';
+import { coordonnees, presentationInnovtech } from '../config';
+import { secteurs } from '../data/secteurs';
+
+const etapes = [
+  { titre: 'La démonstration', texte: 'Nous venons avec une tablette. Vous pointez, vous voyez le résultat côté RH, vous posez vos questions.' },
+  { titre: 'La mise en place', texte: 'INNOVTECH ouvre l’espace de votre organisation. Vos employés, leurs horaires et vos sites y sont enregistrés.' },
+  { titre: 'Le premier matin', texte: 'Les badges sont imprimés, la tablette est à l’entrée. Vos équipes pointent, vous suivez en direct.' },
+];
+const effectifs = ['Moins de 20', '20 à 100', '100 à 500', 'Plus de 500'];
+---
+<Page titre="INNOVTECH et contact, INNOVPOINTAGE" description="INNOVTECH, la maison mère d’INNOVPOINTAGE au Cameroun. Demandez une démonstration du pointage par badge QR dans votre entreprise, votre agence ou votre école.">
+  <section class="bande tete">
+    <div class="cadre rangee" style="--ecart:40px 88px">
+      <div class="pile" style="--ecart:22px;--part:1.2">
+        <h1>INNOVTECH construit INNOVPOINTAGE au Cameroun</h1>
+        <p class="texte chapo">INNOVTECH est la maison mère : elle conçoit l’application, la met en place chez vous et continue de la faire évoluer.</p>
+        {presentationInnovtech && <p class="texte">{presentationInnovtech}</p>}
+      </div>
+      <img src="/images/logo-innovtech.webp" alt="Logo INNOVTECH" width="1070" height="705" />
+    </div>
+  </section>
+
+  <section class="bande bande--pale moyenne">
+    <div class="cadre pile" style="--ecart:36px">
+      <h2>De la première visite au premier badge</h2>
+      <ol class="rangee rangee--haut" style="--ecart:32px 40px;--base:260px">
+        {etapes.map((e, i) => <li class="pile" style="--ecart:10px"><h3>{i + 1}. {e.titre}</h3><p class="texte">{e.texte}</p></li>)}
+      </ol>
+    </div>
+  </section>
+
+  <section class="bande bande--bleue moyenne" id="contact">
+    <div class="cadre rangee rangee--haut" style="--ecart:36px 72px">
+      <div class="pile" style="--ecart:20px;--base:300px">
+        <h2>Demander une démonstration</h2>
+        <p class="texte">Donnez-nous l’essentiel. Nous vous rappelons pour fixer le jour.</p>
+        {coordonnees.length > 0 && <ul class="coordonnees">{coordonnees.map((c) => <li>{c.href ? <a href={c.href}>{c.texte}</a> : c.texte}</li>)}</ul>}
+      </div>
+      <div class="feuille" style="--part:1.6">
+        <div class="merci" id="demande-envoyee" role="status" tabindex="-1" hidden>
+          <Coche taille={56} />
+          <h3>Demande envoyée</h3>
+          <p class="note">INNOVTECH vous rappelle pour fixer la date de la démonstration.</p>
+          <button class="bouton" type="button">Envoyer une autre demande</button>
+        </div>
+        <form id="demande" novalidate>
+          <div class="champ"><label for="name">Votre nom</label><input id="name" name="name" autocomplete="name" maxlength="150" required aria-describedby="erreur-name" /><p class="erreur" id="erreur-name" hidden></p></div>
+          <div class="champ"><label for="phone">Téléphone</label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="30" required aria-describedby="erreur-phone" /><p class="erreur" id="erreur-phone" hidden></p></div>
+          <div class="champ"><label for="organization">Entreprise, agence ou école</label><input id="organization" name="organization" autocomplete="organization" maxlength="150" required aria-describedby="erreur-organization" /><p class="erreur" id="erreur-organization" hidden></p></div>
+          <div class="champ"><label for="city">Ville</label><input id="city" name="city" autocomplete="address-level2" maxlength="100" aria-describedby="erreur-city" /><p class="erreur" id="erreur-city" hidden></p></div>
+          <div class="champ"><label for="sector">Secteur</label><select id="sector" name="sector">{secteurs.map((s) => <option>{s.nom}</option>)}<option>Autre</option></select></div>
+          <div class="champ"><label for="headcount">Nombre d’employés</label><select id="headcount" name="headcount">{effectifs.map((e) => <option>{e}</option>)}</select></div>
+          <div class="champ champ--large"><label for="message">Ce que vous aimeriez voir (facultatif)</label><textarea id="message" name="message" rows="4" maxlength="2000" aria-describedby="erreur-message"></textarea><p class="erreur" id="erreur-message" hidden></p></div>
+          <div class="piege" aria-hidden="true"><label for="website">Ne pas remplir</label><input id="website" name="website" tabindex="-1" autocomplete="off" /></div>
+          <p class="erreur champ--large" role="alert" data-alerte hidden></p>
+          <button class="bouton bouton--ambre" type="submit">Envoyer la demande</button>
+          <p class="note champ--large">Vos coordonnées servent uniquement à vous rappeler.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+</Page>
+
+<script>
+  import '../scripts/demande.ts';
+</script>
+
+<style>
+  h1 { font-size: clamp(29px, 4.4vw, 62px); }
+  .tete { padding-block: clamp(40px, 5vw, 80px); }
+  .tete img { width: 100%; max-width: 480px; height: auto; }
+  .moyenne { padding-block: clamp(56px, 6vw, 92px); }
+  li.pile { padding-top: 18px; border-top: 4px solid var(--bleu); }
+  li .texte { font-size: 17px; }
+  .coordonnees { display: flex; flex-direction: column; gap: 10px; }
+  .coordonnees a { color: #fff; text-underline-offset: 4px; }
+
+  .feuille { padding: clamp(20px, 3vw, 40px); border-radius: 18px; background: #fff; color: var(--nuit); }
+  .merci { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding-block: 40px; outline: none; }
+  form { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+  .champ { flex: 1 1 240px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+  .champ--large { flex: 1 1 100%; }
+  label { font-size: 16px; font-weight: 650; line-height: 1.3; }
+  input, select, textarea { width: 100%; min-height: 52px; padding: 10px 14px; border: 2px solid #8fa3cc; border-radius: 8px; background: #fff; color: var(--nuit); font-size: 17px; line-height: 1.4; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--bleu); outline-offset: 1px; }
+  [aria-invalid] { border-color: #b3261e; }
+  .erreur { font-size: 15px; font-weight: 600; line-height: 1.4; color: #b3261e; }
+  .piege { position: absolute; left: -9999px; }
+</style>

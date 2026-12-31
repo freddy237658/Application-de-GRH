@@ -1,5 +1,5 @@
 ---
-import { coordonnees } from '../config';
+import { coordonnees, siteInnovtech } from '../config';
 ---
 <footer>
   <div class="cadre contenu">
@@ -8,9 +8,10 @@ import { coordonnees } from '../config';
       <p><strong>INNOVPOINTAGE est conçu et produit par INNOVTECH, au Cameroun.</strong></p>
       <p>Pointage par badge QR pour les entreprises, les agences et les écoles.</p>
     </div>
-    {coordonnees.length > 0 && (
-      <ul>{coordonnees.map((c) => <li>{c.href ? <a href={c.href}>{c.texte}</a> : c.texte}</li>)}</ul>
-    )}
+    <ul>
+      <li><a href={siteInnovtech} target="_blank" rel="noopener">Site d’INNOVTECH</a></li>
+      {coordonnees.map((c) => <li>{c.href ? <a href={c.href}>{c.texte}</a> : c.texte}</li>)}
+    </ul>
   </div>
 </footer>
 

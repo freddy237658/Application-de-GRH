@@ -25,51 +25,21 @@ SPF/DKIM ajoutés au DNS). Sinon l'envoi depuis `no-reply@lenuxwood.com` est ref
 
 ## 4. Variables d'environnement (onglet Environment)
 
+Toute la configuration fixe (base, Redis, sessions, langue, fuseau…) est déjà écrite dans
+`docker-compose.dokploy.yml`. Dans Dokploy, il ne reste que ce qui est propre à votre serveur :
+
 ```env
-APP_NAME=INNOVPOINTAGE
-APP_ENV=production
-APP_DEBUG=false
+DOMAIN=pointage.lenuxwood.com
 APP_KEY=base64:A_GENERER
-APP_URL=https://pointage.lenuxwood.com
-APP_TIMEZONE=UTC
-APP_LOCALE=fr
-APP_FALLBACK_LOCALE=fr
-ORGANIZATION_DEFAULT_TIMEZONE=Africa/Douala
-INNOV_SELF_REGISTRATION=false
 INNOV_BADGE_SECRET=A_GENERER
-
-LOG_CHANNEL=stderr
-LOG_LEVEL=warning
-
-DB_CONNECTION=pgsql
-DB_PORT=5432
-DB_DATABASE=innovpointage
-DB_USERNAME=innovpointage
 DB_PASSWORD=A_GENERER
-
-SESSION_DRIVER=redis
-SESSION_LIFETIME=120
-SESSION_ENCRYPT=true
-SESSION_DOMAIN=pointage.lenuxwood.com
-SESSION_SECURE_COOKIE=true
-SANCTUM_STATEFUL_DOMAINS=pointage.lenuxwood.com
-
-QUEUE_CONNECTION=redis
-CACHE_STORE=redis
-REDIS_CLIENT=predis
-REDIS_PORT=6379
-REDIS_PASSWORD=null
-BROADCAST_CONNECTION=log
-FILESYSTEM_DISK=local
-
-MAIL_MAILER=resend
 RESEND_API_KEY=re_VOTRE_CLE
-MAIL_FROM_ADDRESS=no-reply@lenuxwood.com
-MAIL_FROM_NAME=INNOVPOINTAGE
-```
 
-`DB_HOST` et `REDIS_HOST` sont fixés par le compose (`innov-db`, `innov-redis`) : ne pas
-les mettre ici.
+ADMIN_EMAIL=votre@email
+ADMIN_PASSWORD=UN_MOT_DE_PASSE_SOLIDE
+ADMIN_FIRST_NAME=Prénom
+ADMIN_NAME=Nom
+```
 
 Générer les trois secrets sur le VPS (ou tout terminal Linux/WSL) :
 
@@ -83,25 +53,24 @@ echo "DB_PASSWORD=$(openssl rand -hex 24)"
   tous les badges imprimés deviennent invalides.
 - **DB_PASSWORD** est lu au premier démarrage de PostgreSQL. Le changer ensuite ne change
   pas le mot de passe de la base.
-- La clé Resend ne se colle que dans Dokploy, jamais dans un message ni dans le dépôt.
+- Les secrets et la clé Resend ne se collent que dans Dokploy, jamais dans un message ni dans le dépôt.
+- Pour changer une valeur fixe (ex. `MAIL_FROM_ADDRESS`, par défaut `no-reply@lenuxwood.com`),
+  ajoutez la variable du même nom dans Dokploy.
 
-## 5. Créer le superadministrateur
+## 5. Superadministrateur
 
-Dokploy › service Compose › onglet **Docker** (ou **Logs** › terminal) › conteneur
-`innov-web` › **Terminal**, puis :
+Il est créé automatiquement au premier démarrage à partir de `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
+`ADMIN_FIRST_NAME` et `ADMIN_NAME` (mot de passe : 10 caractères minimum, lettres et chiffres).
+Les journaux de `innov-web` affichent « Superadministrateur créé ».
+
+- Connexion : `https://pointage.lenuxwood.com/innovtech/connexion`.
+- Aux déploiements suivants, le compte existe déjà : il n'est jamais modifié, un mot de passe
+  changé dans **Mon compte** reste valable. Vous pouvez donc retirer `ADMIN_PASSWORD` de Dokploy
+  après le premier démarrage.
+- Autre superadministrateur, plus tard, depuis le terminal du conteneur `innov-web` :
 
 ```bash
-su -s /bin/bash www-data -c "php artisan innov:operator:create votre@email 'Votre Nom'"
-```
-
-La commande affiche un mot de passe provisoire. Connexion sur
-`https://pointage.lenuxwood.com/innovtech/connexion`, puis changer le mot de passe dans
-**Mon compte**.
-
-Depuis le VPS en SSH, équivalent :
-
-```bash
-docker exec -it -u www-data $(docker ps -qf name=innov-web) php artisan innov:operator:create votre@email 'Votre Nom'
+su -s /bin/bash www-data -c "php artisan innov:operator:create autre@email 'Nom'"
 ```
 
 ## 6. Tester l'envoi d'e-mails

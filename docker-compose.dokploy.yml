@@ -1,27 +1,72 @@
 # INNOVPOINTAGE — déploiement Dokploy (type « Docker Compose »).
-# Dokploy écrit les variables de l'onglet Environment dans .env, à côté de ce fichier.
+# Toute la configuration fixe est ici. Dans l'onglet Environment de Dokploy, il ne reste que :
+#   DOMAIN, APP_KEY, INNOV_BADGE_SECRET, DB_PASSWORD, RESEND_API_KEY
+#   ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_FIRST_NAME, ADMIN_NAME (superadministrateur créé au 1er démarrage)
+# Toute autre valeur ci-dessous peut être remplacée en ajoutant la variable du même nom dans Dokploy.
 # Domaine : Settings › Domains › service « innov-web », port 80, HTTPS (Let's Encrypt).
-# Noms de services préfixés « innov- » : seul innov-web rejoint le réseau partagé de Dokploy.
 x-image: &image
   build:
     context: .
     dockerfile: infrastructure/docker/production/Dockerfile
   image: innovpointage:latest
+  restart: unless-stopped
+  volumes:
+    - innov-storage:/var/www/backend/storage
+
+x-env: &env
+  # À renseigner dans Dokploy
+  APP_KEY: ${APP_KEY:?APP_KEY manquant}
+  INNOV_BADGE_SECRET: ${INNOV_BADGE_SECRET:?INNOV_BADGE_SECRET manquant}
+  DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  # Déduit du domaine
+  APP_URL: https://${DOMAIN:?DOMAIN manquant}
+  SESSION_DOMAIN: ${DOMAIN}
+  SANCTUM_STATEFUL_DOMAINS: ${DOMAIN}
+  # Valeurs fixes
+  APP_NAME: ${APP_NAME:-INNOVPOINTAGE}
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_TIMEZONE: UTC
+  APP_LOCALE: fr
+  APP_FALLBACK_LOCALE: fr
+  ORGANIZATION_DEFAULT_TIMEZONE: ${ORGANIZATION_DEFAULT_TIMEZONE:-Africa/Douala}
+  INNOV_SELF_REGISTRATION: ${INNOV_SELF_REGISTRATION:-false}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-warning}
+  DB_CONNECTION: pgsql
+  DB_HOST: innov-db
+  DB_PORT: "5432"
+  DB_DATABASE: ${DB_DATABASE:-innovpointage}
+  DB_USERNAME: ${DB_USERNAME:-innovpointage}
+  REDIS_CLIENT: predis
+  REDIS_HOST: innov-redis
+  REDIS_PORT: "6379"
+  SESSION_DRIVER: redis
+  SESSION_LIFETIME: "120"
+  SESSION_ENCRYPT: "true"
+  SESSION_SECURE_COOKIE: "true"
+  QUEUE_CONNECTION: redis
+  CACHE_STORE: redis
+  BROADCAST_CONNECTION: log
+  FILESYSTEM_DISK: local
+  MAIL_MAILER: ${MAIL_MAILER:-resend}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@lenuxwood.com}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-INNOVPOINTAGE}
+  TRUSTED_PROXIES: "*"
 
 services:
   innov-web:
     <<: *image
     command: ["web"]
-    restart: unless-stopped
-    env_file: .env
     environment:
-      DB_HOST: innov-db
-      REDIS_HOST: innov-redis
-      TRUSTED_PROXIES: "*"
+      <<: *env
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_FIRST_NAME: ${ADMIN_FIRST_NAME:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
     expose:
       - "80"
-    volumes:
-      - innov-storage:/var/www/backend/storage
     depends_on:
       innov-db:
         condition: service_healthy
@@ -30,32 +75,20 @@ services:
 
   innov-queue:
     <<: *image
+    command: ["queue"]
+    environment: *env
     healthcheck:
       disable: true
-    command: ["queue"]
-    restart: unless-stopped
-    env_file: .env
-    environment:
-      DB_HOST: innov-db
-      REDIS_HOST: innov-redis
-    volumes:
-      - innov-storage:/var/www/backend/storage
     depends_on:
       innov-web:
         condition: service_started
 
   innov-scheduler:
     <<: *image
+    command: ["scheduler"]
+    environment: *env
     healthcheck:
       disable: true
-    command: ["scheduler"]
-    restart: unless-stopped
-    env_file: .env
-    environment:
-      DB_HOST: innov-db
-      REDIS_HOST: innov-redis
-    volumes:
-      - innov-storage:/var/www/backend/storage
     depends_on:
       innov-web:
         condition: service_started

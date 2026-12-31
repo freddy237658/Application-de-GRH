@@ -27,6 +27,8 @@ as_www "php artisan config:cache && php artisan route:cache && php artisan view:
 case "$role" in
   web)
     as_www "php artisan migrate --force"
+    # Superadministrateur à partir de ADMIN_* (créé une seule fois, jamais écrasé). Un échec ne bloque pas le site.
+    as_www "php artisan innov:operator:ensure" || echo "Superadministrateur non créé : voir le message ci-dessus." >&2
     exec supervisord -c /etc/supervisord.conf
     ;;
   queue)

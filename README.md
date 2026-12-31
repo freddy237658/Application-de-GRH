@@ -150,3 +150,7 @@ En local, les e-mails arrivent dans Mailpit : http://localhost:8025.
 - Sur PC avec Chrome ou Edge : bouton **Installer l'application** en bas du menu de l'administration (ou icône d'installation dans la barre d'adresse). L'application obtient une icône sur le bureau et dans le menu Démarrer, une fenêtre sans barre d'adresse, et des raccourcis (clic droit sur l'icône) : Présence en direct, Pointages, Anomalies, Employés.
 - Mises à jour automatiques : la nouvelle version est chargée au lancement suivant. Aucune donnée n'est copiée sur le PC (seuls les écrans sont en cache) ; un bandeau prévient quand le PC est hors connexion.
 - Condition : site servi en HTTPS (ou `localhost` en développement). Pour essayer : `npm run build && npm run preview`, puis `http://localhost:4173/admin`.
+
+## Mise en production
+
+Guide complet : [docs/deploiement/vps-ubuntu.md](docs/deploiement/vps-ubuntu.md) (VPS Ubuntu 24.04, sous-domaine, Resend, superadministrateur). Scripts : `scripts/serveur/installer-vps.sh` (première installation) et `scripts/serveur/deployer.sh` (mises à jour).

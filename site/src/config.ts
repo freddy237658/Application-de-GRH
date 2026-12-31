@@ -9,8 +9,9 @@ export const contact = {
   adresse: '', // ex. 'Rue …, Douala'
 };
 
-/** Présentation d'INNOVTECH (année de création, équipe, autres produits). Vide : non affichée. */
-export const presentationInnovtech = '';
+/** Présentation d'INNOVTECH, reprise de son site. Vide : non affichée. */
+export const presentationInnovtech =
+  'Entreprise technologique, INNOVTECH conçoit des logiciels, des plateformes SaaS, des sites web et des applications mobiles. Elle accompagne les entreprises, les entrepreneurs et les organisations, de l’idée à la mise en production.';
 
 /** Site de la maison mère. */
 export const siteInnovtech = 'https://innovtech-website.vercel.app/';

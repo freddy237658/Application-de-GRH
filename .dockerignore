@@ -1,0 +1,15 @@
+.git
+**/node_modules
+frontend/dist
+backend/vendor
+backend/.env
+backend/.env.*
+!backend/.env.example
+!backend/.env.production.example
+backend/storage/logs/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/storage/app/private/*
+backend/bootstrap/cache/*.php
+docs

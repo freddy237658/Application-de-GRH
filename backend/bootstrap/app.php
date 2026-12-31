@@ -25,6 +25,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // Session Sanctum pour l'administration (cookie HttpOnly + CSRF).
         $middleware->statefulApi();
 
+        // Derrière un proxy HTTPS (Traefik de Dokploy) : en-têtes X-Forwarded-* acceptés,
+        // pour que Laravel sache que la requête d'origine est en HTTPS (cookies sécurisés, liens).
+        $proxies = env('TRUSTED_PROXIES');
+        if (is_string($proxies) && $proxies !== '') {
+            $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
+
         // L'organisation doit être fixée avant la résolution des modèles dans l'URL,
         // pour qu'un identifiant d'une autre organisation donne 404.
         $middleware->prependToPriorityList(

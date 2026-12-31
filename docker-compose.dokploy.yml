@@ -2,6 +2,7 @@
 # Toute la configuration fixe est ici. Dans l'onglet Environment de Dokploy, il ne reste que :
 #   DOMAIN, APP_KEY, INNOV_BADGE_SECRET, DB_PASSWORD, RESEND_API_KEY
 #   ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_FIRST_NAME, ADMIN_NAME (superadministrateur créé au 1er démarrage)
+#   SITE_DOMAIN (facultatif) : adresse du site vitrine, service « innov-site », port 80
 # Toute autre valeur ci-dessous peut être remplacée en ajoutant la variable du même nom dans Dokploy.
 # Domaine : Settings › Domains › service « innov-web », port 80, HTTPS (Let's Encrypt).
 x-image: &image
@@ -32,6 +33,8 @@ x-env: &env
   APP_FALLBACK_LOCALE: fr
   ORGANIZATION_DEFAULT_TIMEZONE: ${ORGANIZATION_DEFAULT_TIMEZONE:-Africa/Douala}
   INNOV_SELF_REGISTRATION: ${INNOV_SELF_REGISTRATION:-false}
+  # Destinataire des demandes de démonstration du site. Vide : les superadministrateurs actifs.
+  INNOV_CONTACT_EMAIL: ${INNOV_CONTACT_EMAIL:-}
   LOG_CHANNEL: stderr
   LOG_LEVEL: ${LOG_LEVEL:-warning}
   DB_CONNECTION: pgsql
@@ -92,6 +95,19 @@ services:
     depends_on:
       innov-web:
         condition: service_started
+
+  # Site vitrine : pages statiques, le formulaire est relayé à innov-web.
+  innov-site:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/site/Dockerfile
+      args:
+        SITE_DOMAIN: ${SITE_DOMAIN:-}
+        APP_DOMAIN: ${DOMAIN}
+    image: innovpointage-site:latest
+    restart: unless-stopped
+    expose:
+      - "80"
 
   innov-db:
     image: postgres:16-alpine

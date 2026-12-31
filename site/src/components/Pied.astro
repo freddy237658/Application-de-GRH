@@ -1,0 +1,26 @@
+---
+import { coordonnees } from '../config';
+---
+<footer>
+  <div class="cadre contenu">
+    <a class="logo" href="/innovtech/"><img src="/images/logo-innovtech.webp" alt="INNOVTECH" width="1070" height="705" loading="lazy" /></a>
+    <div class="signature">
+      <p><strong>INNOVPOINTAGE est conçu et produit par INNOVTECH, au Cameroun.</strong></p>
+      <p>Pointage par badge QR pour les entreprises, les agences et les écoles.</p>
+    </div>
+    {coordonnees.length > 0 && (
+      <ul>{coordonnees.map((c) => <li>{c.href ? <a href={c.href}>{c.texte}</a> : c.texte}</li>)}</ul>
+    )}
+  </div>
+</footer>
+
+<style>
+  footer { padding: 44px var(--marge) 36px; background: var(--nuit); color: #c4d4f5; font-size: 16px; }
+  .contenu { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px 72px; }
+  .logo { padding: 16px 20px; border-radius: 8px; background: #fff; }
+  .logo img { width: 132px; height: auto; }
+  .signature { flex: 1 1 300px; display: flex; flex-direction: column; gap: 10px; }
+  strong { font-size: 18px; line-height: 1.4; color: #fff; }
+  ul { display: flex; flex-direction: column; gap: 8px; }
+  a { color: inherit; }
+</style>

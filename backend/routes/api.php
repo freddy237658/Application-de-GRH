@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Platform\DashboardController as PlatformDashboardController;
 use App\Http\Controllers\Api\V1\Platform\OrganizationController as PlatformOrganizationController;
 use App\Http\Controllers\Api\V1\Platform\SessionController as PlatformSessionController;
+use App\Http\Controllers\Api\V1\Site\DemoRequestController;
 use App\Http\Middleware\EnsureOrgAdmin;
 use App\Http\Middleware\EnsurePlatformOperator;
 use App\Http\Middleware\ResolveOrganization;
@@ -38,6 +39,9 @@ use Illuminate\Support\Facades\Route;
 */
 Route::prefix('v1')->group(function () {
     Route::get('health', HealthController::class)->name('health');
+
+    // Site vitrine (relais Nginx /api/demande), sans connexion.
+    Route::post('site/demo-requests', DemoRequestController::class)->middleware('throttle:demo-request');
 
     Route::prefix('auth')->group(function () {
         Route::post('login', [SessionController::class, 'store'])->middleware('throttle:login');

@@ -1,0 +1,38 @@
+---
+import '@fontsource-variable/archivo/wdth.css';
+import '../styles/global.css';
+import Entete from '../components/Entete.astro';
+import Pied from '../components/Pied.astro';
+
+interface Props { titre: string; description: string; indexer?: boolean }
+const { titre, description, indexer = true } = Astro.props;
+const adresse = Astro.site && new URL(Astro.url.pathname, Astro.site).href;
+const vignette = Astro.site && new URL('/images/partage.png', Astro.site).href;
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titre}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0057E7" />
+    {!indexer && <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:site_name" content="INNOVPOINTAGE" />
+    <meta property="og:title" content={titre} />
+    <meta property="og:description" content={description} />
+    {indexer && adresse && <link rel="canonical" href={adresse} />}
+    {adresse && <meta property="og:url" content={adresse} />}
+    {vignette && <meta property="og:image" content={vignette} />}
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a class="saut" href="#contenu">Aller au contenu</a>
+    <Entete />
+    <main id="contenu"><slot /></main>
+    <Pied />
+  </body>
+</html>

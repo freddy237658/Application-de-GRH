@@ -1,0 +1,23 @@
+/**
+ * Coordonnées et adresses affichées sur tout le site.
+ * Une valeur vide n'est pas affichée : complétez puis redéployez.
+ */
+export const contact = {
+  telephone: '', // ex. '+237 6 00 00 00 00'
+  whatsapp: '', // numéro international sans espace ni « + », ex. '237600000000'
+  email: '',
+  adresse: '', // ex. 'Rue …, Douala'
+};
+
+/** Présentation d'INNOVTECH (année de création, équipe, autres produits). Vide : non affichée. */
+export const presentationInnovtech = '';
+
+/** Adresse de l'application (lien « Se connecter »). */
+export const applicationUrl: string = import.meta.env.PUBLIC_APP_URL || 'https://pointage.lenuxwood.com';
+
+export const coordonnees: { texte: string; href?: string }[] = [
+  contact.telephone && { texte: contact.telephone, href: `tel:${contact.telephone.replace(/\s/g, '')}` },
+  contact.whatsapp && { texte: 'Écrire sur WhatsApp', href: `https://wa.me/${contact.whatsapp}` },
+  contact.email && { texte: contact.email, href: `mailto:${contact.email}` },
+  contact.adresse && { texte: contact.adresse },
+].filter((c) => c !== '');

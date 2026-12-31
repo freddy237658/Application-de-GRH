@@ -1,0 +1,79 @@
+---
+import Page from '../layouts/Page.astro';
+import Appel from '../components/Appel.astro';
+import Coche from '../components/Coche.astro';
+import { situations } from '../data/demonstration';
+
+const preparer = [
+  'Le nombre d’employés et de sites à équiper',
+  'Les horaires de deux ou trois équipes, y compris de nuit',
+  'L’endroit où la tablette serait posée',
+  'La personne qui suivra les présences au quotidien',
+];
+---
+<Page titre="Démonstration, INNOVPOINTAGE" description="Suivez un pointage étape par étape, avec les vrais écrans de l’application : avec badge, sans badge, sans réseau et côté RH.">
+  <section class="bande bande--bleue bande--tete" id="demonstration">
+    <div class="cadre pile" style="--ecart:32px">
+      <div class="pile" style="--ecart:16px">
+        <h1>Suivez un pointage, étape par étape</h1>
+        <p class="texte chapo">Quatre situations réelles, avec les vrais écrans de l’application. Choisissez-en une, puis avancez.</p>
+      </div>
+      <div class="onglets" role="group" aria-label="Situation">
+        {situations.map((s, i) => <button class="bouton bouton--onglet" type="button" data-onglet aria-pressed={i === 0 ? 'true' : 'false'}>{s.nom}</button>)}
+      </div>
+      {situations.map((s) => (
+        <div class="situation" data-situation={s.id}>
+          <div class="ecran"><img data-ecran src={s.etapes[0].image} alt={`Écran de l’application : ${s.etapes[0].titre}`} width="1600" height="1000" /></div>
+          <div class="pile">
+            <p>{s.intro}</p>
+            <ol>
+              {s.etapes.map((e, i) => (
+                <li>
+                  <button type="button" data-etape data-image={e.image} data-titre={e.titre}>
+                    <span class="numero">{i + 1}</span>
+                    <span class="explication"><strong>{e.titre}</strong><span>{e.texte}</span></span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <button class="bouton bouton--ambre suite" type="button" data-suivant>Étape suivante</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="bande">
+    <div class="cadre rangee rangee--haut" style="--ecart:32px 72px">
+      <h2>Pour la démonstration chez vous</h2>
+      <div class="pile" style="--part:1.4">
+        <p class="texte">INNOVTECH vient avec une tablette et des badges d’essai. Voici ce qu’il est utile de préparer :</p>
+        <ul class="coches">{preparer.map((p) => <li><Coche taille={26} /><span>{p}</span></li>)}</ul>
+      </div>
+    </div>
+  </section>
+
+  <Appel titre="Essayez avec votre propre équipe" texte="Dites-nous où vous êtes et combien vous êtes, nous préparons la démonstration." />
+</Page>
+
+<script>
+  import '../scripts/demonstration.ts';
+</script>
+
+<style>
+  .onglets { display: none; flex-wrap: wrap; gap: 10px; }
+  .pas-a-pas .onglets { display: flex; }
+  .situation { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px 48px; }
+  .situation > .ecran { flex: 2.1 1 320px; min-width: 0; padding: 14px; border-radius: 24px; box-shadow: 0 14px 0 var(--bleu-fonce); }
+  .situation > .pile { flex: 1 1 300px; min-width: 0; }
+  ol li { border-top: 2px solid #4c8bf2; }
+  ol li button { display: flex; gap: 14px; width: 100%; min-height: 52px; padding: 14px 0; border: 0; background: none; color: #fff; line-height: 1.5; text-align: left; }
+  ol li button:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+  .numero { flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: var(--nuit); font-size: 15px; font-weight: 700; }
+  [aria-current] .numero { background: var(--ambre); }
+  .explication { display: flex; flex-direction: column; gap: 4px; }
+  .explication span { font-size: 16px; }
+  .pas-a-pas ol li button:not([aria-current]) .explication span { display: none; }
+  .suite { display: none; align-self: flex-start; }
+  .pas-a-pas .suite { display: inline-flex; }
+</style>

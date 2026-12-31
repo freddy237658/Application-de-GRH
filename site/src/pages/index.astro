@@ -1,0 +1,168 @@
+---
+import '@fontsource/caveat/latin-500.css';
+import '@fontsource/caveat/latin-700.css';
+import Page from '../layouts/Page.astro';
+import Kiosque from '../components/Kiosque.astro';
+import Appel from '../components/Appel.astro';
+import { secteurs } from '../data/secteurs';
+import { matinee, moments, interets, questions } from '../data/matinee';
+---
+<Page
+  titre="INNOVPOINTAGE, le pointage par badge QR et tablette"
+  description="Un badge QR, une tablette à l’entrée, une photo : INNOVPOINTAGE enregistre l’heure réelle des arrivées et des départs. Pour les entreprises, les agences et les écoles. Un produit INNOVTECH."
+>
+  <section class="bande bande--bleue bande--tete">
+    <div class="cadre pile" style="--ecart:clamp(28px,3vw,44px)">
+      <h1>Sur le cahier, tout le monde arrive à 8&nbsp;h&nbsp;00.</h1>
+      <div class="rangee" style="--ecart:40px 56px">
+        <div class="pile" style="--ecart:26px">
+          <p class="accroche">INNOVPOINTAGE enregistre l’heure réelle. Un badge QR, une tablette à l’entrée, une photo : vos responsables savent qui est là, qui est en retard et qui manque.</p>
+          <div class="actions">
+            <button class="bouton bouton--ambre" type="button" data-presenter-badge>Présenter le badge</button>
+            <a class="bouton bouton--ligne" href="/innovtech/#contact">Demander une démonstration</a>
+          </div>
+        </div>
+        <div style="--part:1.7"><Kiosque /></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bande">
+    <div class="cadre pile" style="--ecart:clamp(36px,4vw,56px)">
+      <div class="pile" style="--ecart:16px">
+        <h2>La même matinée, deux versions</h2>
+        <p class="texte">Six employés, un lundi. D’abord ce que dit le cahier de présence, ensuite ce qui s’est passé.</p>
+      </div>
+      <div class="rangee" style="--ecart:48px 64px;--base:300px">
+        <div class="cahier">
+          <table>
+            <caption>Présences du lundi</caption>
+            <thead><tr><th scope="col">Nom</th><th scope="col">Arrivée</th><th scope="col">Signature</th></tr></thead>
+            <tbody>
+              {matinee.map((l) => (
+                <tr><td>{l.nom}</td><td><b>8 h 00</b></td><td><svg viewBox="0 0 84 30" role="img" aria-label="Signé"><path d={l.signature} fill="none" stroke="#1D3C9E" stroke-width="2" stroke-linecap="round"></path></svg></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="journal" style="--part:1.15">
+          <div class="journal-tete"><strong>Présence en direct</strong><span>3 à l’heure, 2 retards, 1 absent</span></div>
+          <table>
+            <thead><tr><th scope="col">Employé</th><th scope="col">Arrivée</th><th scope="col">État</th></tr></thead>
+            <tbody>{matinee.map((l) => <tr><td>{l.nom}</td><td><b>{l.heure}</b></td><td><span class:list={['etat', l.type]}>{l.etat}</span></td></tr>)}</tbody>
+          </table>
+        </div>
+      </div>
+      <p class="note">Exemple illustré, avec des employés fictifs et une tolérance de 10 minutes.</p>
+      <div class="rangee rangee--haut" style="--ecart:32px 48px;--base:280px">
+        {interets.map((i) => <div class="pile" style="--ecart:10px"><h3>{i.titre}</h3><p class="texte interet">{i.texte}</p></div>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="bande bande--pale">
+    <div class="cadre pile" style="--ecart:clamp(32px,3.4vw,48px)">
+      <h2>Une journée avec INNOVPOINTAGE</h2>
+      <ol>
+        {moments.map((m) => (
+          <li class="moment rangee" style="--ecart:20px 48px">
+            <div class="pile" style="--ecart:14px"><time class="large">{m.heure}</time><h3>{m.titre}</h3><p class="texte">{m.texte}</p></div>
+            <div class="ecran" style="--part:1.35"><img src={m.image} alt={m.alt} width="1600" height="1000" loading="lazy" /></div>
+          </li>
+        ))}
+      </ol>
+      <p class="note">Écrans réels de l’application, pris sur une organisation de démonstration à d’autres heures de la journée.</p>
+    </div>
+  </section>
+
+  <section class="bande">
+    <div class="cadre pile" style="--ecart:clamp(28px,3vw,44px)">
+      <h2>Le vôtre ressemble à quoi, 8&nbsp;heures du matin&nbsp;?</h2>
+      <div class="rangee">
+        <div class="choix" role="group" aria-label="Secteurs" style="--base:280px">
+          {secteurs.map((s, i) => <button class="large" type="button" data-secteur={s.id} aria-pressed={i === 0 ? 'true' : 'false'}>{s.nom}</button>)}
+        </div>
+        <div style="--part:1.7" aria-live="polite">
+          {secteurs.map((s, i) => (
+            <div class="pile" style="--ecart:20px" data-fiche={s.id} hidden={i !== 0}>
+              <img class="illustration" src={s.image} alt={s.alt} width="960" height="640" loading="lazy" />
+              <p class="texte resume">{s.resume}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      <a class="lien" href="/secteurs/">Voir tous les secteurs</a>
+    </div>
+  </section>
+
+  <section class="bande bande--pale">
+    <div class="cadre rangee rangee--haut" style="--ecart:32px 72px">
+      <h2 style="--base:300px">Ce qu’on nous demande avant de commencer</h2>
+      <div style="--part:1.8">
+        {questions.map((q, i) => <details open={i === 0}><summary>{q.question}</summary><p class="texte">{q.reponse}</p></details>)}
+      </div>
+    </div>
+  </section>
+
+  <section class="bande">
+    <div class="cadre maison">
+      <img src="/images/logo-innovtech.webp" alt="Logo INNOVTECH" width="1070" height="705" loading="lazy" />
+      <div class="pile">
+        <h2>INNOVTECH, la maison mère</h2>
+        <p class="texte">INNOVPOINTAGE est imaginé, développé et suivi par INNOVTECH, au Cameroun. L’équipe qui vous présente l’application est celle qui la construit : elle connaît les coupures de réseau, les équipes de nuit et les entrées bondées à 8 heures.</p>
+        <a class="lien" href="/innovtech/">Découvrir INNOVTECH</a>
+      </div>
+    </div>
+  </section>
+
+  <Appel titre="Voyez-le fonctionner à votre entrée" texte="INNOVTECH vous montre l’application avec vos horaires et vos équipes." />
+</Page>
+
+<script>
+  import '../scripts/secteurs.ts';
+</script>
+
+<style>
+  h1 { font-size: clamp(36px, 5.3vw, 76px); line-height: 1.02; }
+  .accroche { max-width: 44ch; font-size: clamp(18px, 1.6vw, 21px); line-height: 1.55; }
+  .actions { display: flex; flex-wrap: wrap; gap: 14px; }
+  .interet { font-size: 17px; }
+
+  table { width: 100%; border-collapse: collapse; text-align: left; }
+  td { height: 46px; padding: 0 8px 0 0; }
+  th { padding: 0 8px 8px 0; font-weight: 600; }
+
+  .cahier { padding: 26px 24px 30px; border-left: 3px solid #f09a94; background: #fbfcff; box-shadow: 0 0 0 1px #c9dbf7, 10px 12px 0 var(--filet); color: #1d3c9e; transform: rotate(-2deg); font-family: Caveat, cursive; }
+  .cahier caption { padding-bottom: 10px; font-size: 32px; font-weight: 700; line-height: 1.25; text-align: left; }
+  .cahier table { font-size: clamp(21px, 1.8vw, 25px); font-weight: 500; line-height: 1.1; white-space: nowrap; }
+  .cahier td { border-bottom: 1px solid #a9c6f2; }
+  .cahier th { border-bottom: 2px solid #a9c6f2; font-weight: 700; }
+  .cahier b { padding-right: 4px; }
+  .cahier svg { width: clamp(58px, 6vw, 84px); height: 28px; }
+
+  .journal { padding: clamp(16px, 2vw, 24px); border: 3px solid var(--nuit); border-radius: 14px; font-size: 16px; line-height: 1.2; }
+  .journal-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; padding-bottom: 14px; font-size: 15px; color: var(--discret); }
+  .journal-tete strong { font-stretch: 115%; font-size: 22px; font-weight: 750; color: var(--nuit); }
+  .journal th { border-bottom: 2px solid var(--filet-fort); font-size: 14px; color: var(--discret); }
+  .journal td { border-bottom: 1px solid var(--filet); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .etat { padding: 4px 9px; border-radius: 5px; font-size: 14px; white-space: nowrap; }
+  .ok { background: #d3f2e9; color: #06573f; }
+  .retard { background: #ffe3a1; color: #5c3d00; }
+  .absent { background: #ffd9d6; color: #8c1410; }
+
+  .moment { padding-block: clamp(22px, 3vw, 44px); border-top: 2px solid var(--filet-fort); }
+  .moment time { font-size: clamp(44px, 5vw, 72px); font-weight: 800; line-height: 1; letter-spacing: -0.03em; color: var(--bleu); font-variant-numeric: tabular-nums; }
+
+  .choix { display: flex; flex-direction: column; }
+  .choix button { min-height: 56px; padding: 14px 0; border: 0; border-bottom: 2px solid var(--filet); background: none; color: var(--discret); font-size: clamp(20px, 2vw, 28px); line-height: 1.2; letter-spacing: -0.02em; text-align: left; }
+  .choix button:hover, .choix button[aria-pressed='true'] { color: var(--bleu); }
+  .resume { min-height: 58px; }
+
+  details { padding-block: 17px; border-top: 2px solid #b7d3ff; }
+  summary { font-size: 20px; font-weight: 700; line-height: 1.4; cursor: pointer; }
+  details p { padding-top: 12px; }
+
+  .maison { display: flex; flex-wrap: wrap; align-items: center; gap: 40px 80px; }
+  .maison img { flex: 0 1 400px; width: 100%; max-width: 400px; min-width: 0; height: auto; }
+  .maison .pile { flex: 1 1 320px; }
+</style>

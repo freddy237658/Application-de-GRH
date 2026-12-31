@@ -1,0 +1,68 @@
+---
+// Tablette de démonstration de l'accueil. Toutes les tailles sont en cqw : l'ensemble se réduit d'un bloc.
+---
+<div class="scene">
+  <div class="kiosque" id="kiosque" data-etat="attente">
+    <div class="tablette">
+      <div class="vitre">
+        <div class="haut"><time data-heure>07:58</time><span>Entrée principale</span></div>
+        <div class="zones">
+          <div class="camera">
+            <img src="/images/portrait.webp" alt="Portrait dessiné de Martin, vu par la caméra de la tablette" width="590" height="580" />
+            <svg class="viseur" viewBox="0 0 100 100" aria-hidden="true"><path d="M4 26V4H26M74 4H96V26M96 74V96H74M26 96H4V74" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            <span class="compte" data-compte aria-hidden="true">3</span>
+          </div>
+          <div class="message" aria-live="polite">
+            <svg class="valide" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#2BD79A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="21"></circle><path d="M14 25l7 7l14-15"></path></svg>
+            <strong data-titre>Présentez votre badge</strong>
+            <span data-detail>Tenez le QR code face à la caméra.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="badge" aria-hidden="true">
+      <svg class="cordon" viewBox="0 0 100 74"><path d="M50 70C30 48 6 34 14 14S88 -4 88 20S66 50 50 70Z" fill="none" stroke="#19B8FF" stroke-width="6"></path><rect x="45" y="62" width="10" height="12" rx="3" fill="#C4D4F5"></rect></svg>
+      <div class="carte">
+        <div class="fente"></div>
+        <div class="identite"><strong>Martin Kamga</strong><span>Maintenance</span><img src="/images/qr-exemple.svg" alt="" width="100" height="100" /></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import '../scripts/kiosque.ts';
+</script>
+
+<style>
+  .scene { container-type: inline-size; width: 100%; max-width: 760px; margin-left: auto; }
+  .kiosque { position: relative; padding: 0 0 3cqw 15cqw; line-height: 1.2; }
+  .tablette { padding: 1.9cqw; border-radius: 3.4cqw; background: var(--nuit); box-shadow: 0 2.6cqw 0 var(--bleu-fonce); }
+  .vitre { display: flex; flex-direction: column; gap: 2cqw; padding: 2.4cqw; border-radius: 1.8cqw; background: #0f3a6e; color: #fff; }
+  .haut { display: flex; justify-content: space-between; align-items: flex-end; font-size: max(11px, 2cqw); color: #dceaff; }
+  time { font-size: 7cqw; font-weight: 700; line-height: .95; color: #fff; font-variant-numeric: tabular-nums; }
+  .zones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2cqw; height: 39cqw; }
+  .camera { position: relative; overflow: hidden; border-radius: 1.4cqw; background: #3b4a5c; }
+  .camera img { width: 100%; height: 100%; object-fit: cover; visibility: hidden; }
+  .viseur { position: absolute; inset: 18%; width: 64%; height: 64%; }
+  .compte { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 18cqw; font-weight: 800; text-shadow: 0 0 2cqw var(--nuit); }
+  .message { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6cqw; padding: 2cqw; border-radius: 1.4cqw; background: #1b4677; text-align: center; }
+  .message strong { font-size: 3.7cqw; }
+  .message span { font-size: max(11.5px, 2.2cqw); line-height: 1.4; color: #dceaff; }
+  .valide { display: none; width: 9cqw; height: 9cqw; }
+
+  .badge { position: absolute; left: 0; bottom: 0; z-index: 2; width: 23cqw; color: var(--nuit); transform: rotate(-5deg); transition: transform .55s cubic-bezier(.3, .9, .3, 1); }
+  .cordon { width: 100%; margin-bottom: -2.4cqw; }
+  .carte { overflow: hidden; border-radius: 1.6cqw; background: #fff; box-shadow: 0 .8cqw 2cqw rgb(0 16 58 / .35); }
+  .fente { display: flex; align-items: center; justify-content: center; height: 3.6cqw; background: var(--nuit); }
+  .fente::after { content: ''; width: 6cqw; height: 1cqw; border-radius: 1cqw; background: #fff; }
+  .identite { display: flex; flex-direction: column; align-items: center; gap: 1cqw; padding: 1.6cqw 2cqw 2cqw; font-size: 1.8cqw; color: var(--texte); }
+  .identite strong { font-size: 2.5cqw; font-weight: 800; line-height: 1.1; color: var(--nuit); }
+  .identite img { width: 13cqw; height: 13cqw; }
+
+  [data-etat='lecture'] .badge { transform: translate(21cqw, -3.4cqw); }
+  [data-etat='photo'] .camera img, [data-etat='fini'] .camera img { visibility: visible; }
+  [data-etat='photo'] .viseur, [data-etat='fini'] .viseur { display: none; }
+  [data-etat='photo'] .compte { display: flex; }
+  [data-etat='fini'] .valide { display: block; }
+</style>

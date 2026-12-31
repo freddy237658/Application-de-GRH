@@ -1,7 +1,7 @@
 ---
 import Page from '../layouts/Page.astro';
 import Coche from '../components/Coche.astro';
-import { coordonnees, presentationInnovtech } from '../config';
+import { coordonnees, presentationInnovtech, siteInnovtech } from '../config';
 import { secteurs } from '../data/secteurs';
 
 const etapes = [
@@ -18,6 +18,7 @@ const effectifs = ['Moins de 20', '20 à 100', '100 à 500', 'Plus de 500'];
         <h1>INNOVTECH construit INNOVPOINTAGE au Cameroun</h1>
         <p class="texte chapo">INNOVTECH est la maison mère : elle conçoit l’application, la met en place chez vous et continue de la faire évoluer.</p>
         {presentationInnovtech && <p class="texte">{presentationInnovtech}</p>}
+        <p><a class="bouton" href={siteInnovtech} target="_blank" rel="noopener">Visiter le site d’INNOVTECH</a></p>
       </div>
       <img src="/images/logo-innovtech.webp" alt="Logo INNOVTECH" width="1070" height="705" />
     </div>

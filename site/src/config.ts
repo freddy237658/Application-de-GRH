@@ -12,6 +12,9 @@ export const contact = {
 /** Présentation d'INNOVTECH (année de création, équipe, autres produits). Vide : non affichée. */
 export const presentationInnovtech = '';
 
+/** Site de la maison mère. */
+export const siteInnovtech = 'https://innovtech-website.vercel.app/';
+
 /** Adresse de l'application (lien « Se connecter »). */
 export const applicationUrl: string = import.meta.env.PUBLIC_APP_URL || 'https://pointage.lenuxwood.com';
 
